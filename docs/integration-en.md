@@ -134,6 +134,20 @@ The current validation test starts a mock Flute API, exercises every HTTP endpoi
 
 The `timoxo/cs1.6:2.0.0823` Docker image does not include a connected live client or bot. Therefore `/players/access` and `/comms/active` are covered by the direct API contract test. For a full live-player test on a production-like server, add PodBot or a real client and verify player join, `/gag`, `/mute`, voice, and chat.
 
+## Third-party plugin compatibility
+
+Use `flutecms_cs16_bridge.inc` for new AMXX integrations. Use `flutecms_cs16_compat.inc` for quick adapters around existing chat, voice, menu, vote, or admin plugins.
+
+Integration points:
+
+- `flute_can_send_chat(id)` and `flute_can_use_voice(id)` for custom chat and voice helpers.
+- `flute_block_user_ex(...)` and `flute_unblock_user_ex(...)` for vote gag/mute and admin menus; they return `FluteResult` instead of plain `true/false`.
+- `flute_get_user_block_info(...)` for menus, HUD, and logs.
+- `OnFluteCommsChanged(...)` for cache sync when a block is created, removed, or expired.
+- `amx_gag`, `amx_ungag`, `amx_mute`, `amx_unmute` command aliases.
+
+Detailed third-party plugin contract: [plugin-compatibility.md](plugin-compatibility.md).
+
 ## Revoice/ReAPI
 
 The Revoice/ReAPI build is compiled separately. In production, ReHLDS, ReGameDLL, and ReAPI must match the expected API minor versions. If logs contain `ReHLDS API minor version mismatch` or `ReGameDLL API minor version mismatch`, update the server binaries. In the Docker validation these warnings come from the base image and do not indicate an AMXX plugin failure.

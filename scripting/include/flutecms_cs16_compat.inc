@@ -5,12 +5,17 @@
 
 #include <flutecms_cs16_bridge>
 
-// Small adapter include for third-party chat, voice, menu, and vote plugins.
-// Prefer the flute_* natives in new code. These wrappers keep integration code short.
+// Adapter include for third-party chat, voice, menu, vote, and admin plugins.
+// New code can use flute_* directly; these wrappers keep integrations stable.
 
 #define FLUTE_COMM_CHAT		FluteBlock_Chat
 #define FLUTE_COMM_VOICE	FluteBlock_Voice
 #define FLUTE_COMM_BOTH		FluteBlock_Both
+
+#define CS16LINK_BLOCK_CHAT	FluteBlock_Chat
+#define CS16LINK_BLOCK_VOICE	FluteBlock_Voice
+#define CS16LINK_BLOCK_BOTH	FluteBlock_Both
+#define CS16LINK_OK		FluteResult_Ok
 
 stock bool:cs16link_ready()
 {
@@ -37,9 +42,19 @@ stock bool:cs16link_block(index, admin, length_seconds, FluteBlockType:type, con
 	return flute_block_user(index, admin, length_seconds, type, reason);
 }
 
+stock FluteResult:cs16link_block_ex(index, admin, length_seconds, FluteBlockType:type, const reason[], bool:persist = true)
+{
+	return flute_block_user_ex(index, admin, length_seconds, type, reason, persist);
+}
+
 stock bool:cs16link_unblock(index, admin)
 {
 	return flute_unblock_user(index, admin);
+}
+
+stock FluteResult:cs16link_unblock_ex(index, admin, bool:persist = true)
+{
+	return flute_unblock_user_ex(index, admin, persist);
 }
 
 stock cs16link_block_expire(index)
@@ -47,7 +62,38 @@ stock cs16link_block_expire(index)
 	return flute_get_user_block_expire(index);
 }
 
+stock cs16link_block_length(index)
+{
+	return flute_get_user_block_length(index);
+}
+
+stock cs16link_block_id(index)
+{
+	return flute_get_user_block_id(index);
+}
+
+stock FluteBlockType:cs16link_block_type(index)
+{
+	return FluteBlockType:flute_get_user_block_type(index);
+}
+
 stock bool:cs16link_block_reason(index, reason[], maxlen)
 {
 	return flute_get_user_block_reason(index, reason, maxlen);
+}
+
+stock bool:cs16link_block_admin(index, admin[], maxlen)
+{
+	return flute_get_user_block_admin(index, admin, maxlen);
+}
+
+stock bool:cs16link_block_info(index, &block_id, &FluteBlockType:type, &created, &expired, &length, admin[], admin_len, reason[], reason_len)
+{
+	new admin_id, admin_level;
+	return flute_get_user_block_info(index, block_id, type, created, expired, length, admin_id, admin_level, admin, admin_len, reason, reason_len);
+}
+
+stock bool:cs16link_reload_user(index)
+{
+	return flute_reload_user(index);
 }

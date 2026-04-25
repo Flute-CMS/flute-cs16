@@ -63,6 +63,42 @@ stock bool:FluteCanManageBlock(admin, target)
 	return highAdmin || g_adminLevel[admin] >= g_blockAdminLevel[target];
 }
 
+stock FluteValidateBlockChange(index, admin, bool:requireExisting)
+{
+	if (!g_ready)
+	{
+		return FluteResult_NotReady;
+	}
+
+	if (!FluteIsValidClient(index))
+	{
+		return FluteResult_InvalidPlayer;
+	}
+
+	if (get_pcvar_num(g_cvar[CVAR_COMMS_ENABLED]) <= 0)
+	{
+		return FluteResult_Disabled;
+	}
+
+	if (requireExisting && !g_blockType[index])
+	{
+		return FluteResult_NotBlocked;
+	}
+
+	if (!FluteCanManageBlock(admin, index))
+	{
+		return FluteResult_NoAccess;
+	}
+
+	return FluteResult_Ok;
+}
+
+stock FluteEmitCommsChanged(index, admin, action, type, blockId, expire, const reason[])
+{
+	new ret;
+	ExecuteForward(g_forwardCommsChanged, ret, index, admin, action, type, blockId, expire, reason);
+}
+
 stock bool:FluteApplyBlock(index, admin, lengthSeconds, type, const reason[], bool:persist)
 {
 	if (!FluteIsValidClient(index) || get_pcvar_num(g_cvar[CVAR_COMMS_ENABLED]) <= 0)
@@ -101,6 +137,7 @@ stock bool:FluteApplyBlock(index, admin, lengthSeconds, type, const reason[], bo
 
 	new ret;
 	ExecuteForward(g_forwardBlockAction, ret, index, admin, type, true);
+	FluteEmitCommsChanged(index, admin, FluteBlockAction_Created, type, g_blockId[index], g_blockExpired[index], g_blockReason[index]);
 
 	if (persist && lengthSeconds >= get_pcvar_num(g_cvar[CVAR_COMMS_PERSIST_MIN]))
 	{
@@ -111,6 +148,11 @@ stock bool:FluteApplyBlock(index, admin, lengthSeconds, type, const reason[], bo
 }
 
 stock bool:FluteRemoveBlock(index, admin, bool:persist)
+{
+	return FluteRemoveBlockEx(index, admin, persist, FluteBlockAction_Removed);
+}
+
+stock bool:FluteRemoveBlockEx(index, admin, bool:persist, action)
 {
 	if (!FluteIsValidClient(index))
 	{
@@ -133,6 +175,9 @@ stock bool:FluteRemoveBlock(index, admin, bool:persist)
 
 	new oldType = g_blockType[index];
 	new blockId = g_blockId[index];
+	new oldExpire = g_blockExpired[index];
+	new oldReason[FLUTE_MAX_REASON];
+	copy(oldReason, charsmax(oldReason), g_blockReason[index]);
 	g_blockId[index] = 0;
 	g_blockType[index] = 0;
 	g_blockCreated[index] = 0;
@@ -147,6 +192,7 @@ stock bool:FluteRemoveBlock(index, admin, bool:persist)
 
 	new ret;
 	ExecuteForward(g_forwardBlockAction, ret, index, admin, oldType, false);
+	FluteEmitCommsChanged(index, admin, action, oldType, blockId, oldExpire, oldReason);
 
 	if (persist && blockId > 0)
 	{
@@ -372,6 +418,51 @@ public CmdUngag(id, level, cid)
 	return PLUGIN_HANDLED;
 }
 
+public CmdMute(id, level, cid)
+{
+	if (!cmd_access(id, level, cid, 3))
+	{
+		return PLUGIN_HANDLED;
+	}
+
+	new targetArg[64], minutesArg[16], reason[FLUTE_MAX_REASON];
+	read_argv(1, targetArg, charsmax(targetArg));
+	read_argv(2, minutesArg, charsmax(minutesArg));
+	FluteReadRestArgs(3, reason, charsmax(reason));
+
+	new target = FluteFindPlayer(targetArg);
+	if (!target)
+	{
+		console_print(id, "%L", id, "FLUTE_PLAYER_NOT_FOUND");
+		return PLUGIN_HANDLED;
+	}
+
+	new minutes = str_to_num(minutesArg);
+	if (minutes < 0)
+	{
+		minutes = 0;
+	}
+
+	if (!reason[0])
+	{
+		copy(reason, charsmax(reason), FLUTE_DEFAULT_REASON);
+	}
+
+	if (FluteApplyBlock(target, id, minutes * 60, FluteBlock_Voice, reason, true))
+	{
+		new name[32];
+		get_user_name(target, name, charsmax(name));
+		console_print(id, "%L", id, "FLUTE_GAG_ADDED", name);
+	}
+
+	return PLUGIN_HANDLED;
+}
+
+public CmdUnmute(id, level, cid)
+{
+	return CmdUngag(id, level, cid);
+}
+
 public FluteCheckExpiredBlocks()
 {
 	new now = get_systime();
@@ -379,7 +470,7 @@ public FluteCheckExpiredBlocks()
 	{
 		if (FluteIsValidClient(id) && g_blockType[id] && g_blockExpired[id] > 0 && g_blockExpired[id] <= now)
 		{
-			FluteRemoveBlock(id, 0, false);
+			FluteRemoveBlockEx(id, 0, false, FluteBlockAction_Expired);
 		}
 	}
 }

@@ -4,7 +4,7 @@
 #define _flute_constants_included
 
 #define FLUTE_PLUGIN_NAME		"FluteCMS CS16 Bridge"
-#define FLUTE_PLUGIN_VERSION	"0.1.0"
+#define FLUTE_PLUGIN_VERSION	"0.1.1"
 #define FLUTE_PLUGIN_AUTHOR		"Flute CMS"
 
 #define FLUTE_MAX_PLAYERS		32
@@ -26,6 +26,25 @@ enum
 	FluteBlock_Chat = 1,
 	FluteBlock_Voice = 2,
 	FluteBlock_Both = 3
+};
+
+enum
+{
+	FluteBlockAction_Removed = 0,
+	FluteBlockAction_Created = 1,
+	FluteBlockAction_Expired = 2,
+	FluteBlockAction_Updated = 3
+};
+
+enum
+{
+	FluteResult_Error = 0,
+	FluteResult_Ok = 1,
+	FluteResult_NotReady = -1,
+	FluteResult_InvalidPlayer = -2,
+	FluteResult_Disabled = -3,
+	FluteResult_NoAccess = -4,
+	FluteResult_NotBlocked = -5
 };
 
 enum FluteCvar

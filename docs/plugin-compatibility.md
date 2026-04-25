@@ -1,6 +1,6 @@
 # Совместимость со сторонними AMXX-плагинами
 
-Этот плагин можно использовать как центральный источник состояния gag/mute для других AMXX-плагинов: кастомных чатов, vote gag, меню админов, voice-хелперов и статистики.
+Этот плагин можно использовать как центральный источник gag/mute для кастомных чатов, vote gag, меню админов, voice-хелперов, статистики и старых локальных gag/mute решений.
 
 ## Основной include
 
@@ -53,6 +53,28 @@ flute_reload_user(target)
 
 `length_seconds = 0` означает бессрочно. Блокировки короче `flute_comms_persist_min_seconds` остаются локальными на карту.
 
+Для новых интеграций лучше использовать расширенные natives: они возвращают причину отказа, а не просто `true/false`.
+
+```pawn
+new FluteResult:result = flute_block_user_ex(target, admin, 600, FluteBlock_Both, "Spam", true);
+
+if (result != FluteResult_Ok) {
+    // FluteResult_NotReady, InvalidPlayer, Disabled, NoAccess, NotBlocked, Error
+}
+```
+
+Полное состояние блока можно получить одним вызовом:
+
+```pawn
+new blockId, created, expired, length, adminId, adminLevel;
+new FluteBlockType:type;
+new adminName[32], reason[96];
+
+if (flute_get_user_block_info(id, blockId, type, created, expired, length, adminId, adminLevel, adminName, charsmax(adminName), reason, charsmax(reason))) {
+    // type, expired, length, adminName, reason готовы для меню или HUD.
+}
+```
+
 ## Compatibility include
 
 Для быстрых адаптаций можно подключить wrapper:
@@ -69,9 +91,16 @@ cs16link_can_chat(id)
 cs16link_can_voice(id)
 cs16link_is_blocked(id, FLUTE_COMM_BOTH)
 cs16link_block(id, admin, 600, FLUTE_COMM_BOTH, "Spam")
+cs16link_block_ex(id, admin, 600, FLUTE_COMM_BOTH, "Spam", true)
 cs16link_unblock(id, admin)
+cs16link_unblock_ex(id, admin, true)
+cs16link_block_id(id)
+cs16link_block_type(id)
+cs16link_block_length(id)
 cs16link_block_expire(id)
 cs16link_block_reason(id, reason, charsmax(reason))
+cs16link_block_admin(id, admin, charsmax(admin))
+cs16link_block_info(id, blockId, type, created, expired, length, admin, charsmax(admin), reason, charsmax(reason))
 ```
 
 ## Forwards
@@ -80,6 +109,7 @@ cs16link_block_reason(id, reason, charsmax(reason))
 forward OnFluteReady(server_id);
 forward OnFluteAccessLoaded(index, user_id, admin_level, const flags[], const services[]);
 forward OnFluteUserBlockAction(index, admin, FluteBlockType:type, bool:created);
+forward OnFluteCommsChanged(index, admin, FluteBlockAction:action, FluteBlockType:type, block_id, expired, const reason[]);
 ```
 
 Пример:
@@ -89,6 +119,30 @@ public OnFluteUserBlockAction(index, admin, FluteBlockType:type, bool:created)
 {
     // Обновить кеш своего chat/voice плагина.
 }
+```
+
+`OnFluteCommsChanged` удобнее для новых плагинов: он различает создание, снятие и истечение блока.
+
+```pawn
+public OnFluteCommsChanged(index, admin, FluteBlockAction:action, FluteBlockType:type, block_id, expired, const reason[])
+{
+    if (action == FluteBlockAction_Expired) {
+        // Локальный кеш можно очистить без дополнительного запроса.
+    }
+}
+```
+
+## Командные алиасы
+
+Для совместимости с локальными gag/mute меню доступны команды:
+
+```text
+flute_gag <target> <minutes> <chat|voice|both> <reason>
+flute_ungag <target>
+amx_gag <target> <minutes> <chat|voice|both> <reason>
+amx_ungag <target>
+amx_mute <target> <minutes> <reason>
+amx_unmute <target>
 ```
 
 ## Рекомендации

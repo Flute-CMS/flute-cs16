@@ -134,6 +134,20 @@ python3 tools/validate_cs16_server.py --revoice --wait-seconds 18
 
 В Docker-образе `timoxo/cs1.6:2.0.0823` нет подключенного живого клиента/бота, поэтому `/players/access` и `/comms/active` проверяются прямым API contract test. Для полного live-player теста на production-like стенде добавьте PodBot или реальный клиент и проверьте вход игрока, `/gag`, `/mute`, голос и чат.
 
+## Совместимость со сторонними плагинами
+
+Для новых AMXX-интеграций подключайте `flutecms_cs16_bridge.inc`. Для быстрых адаптаций старых chat/voice/menu/vote/admin плагинов подключайте `flutecms_cs16_compat.inc`.
+
+Основные точки интеграции:
+
+- `flute_can_send_chat(id)` и `flute_can_use_voice(id)` для кастомных чатов и voice-хелперов.
+- `flute_block_user_ex(...)` и `flute_unblock_user_ex(...)` для vote gag/mute и админских меню; возвращают `FluteResult`, а не только `true/false`.
+- `flute_get_user_block_info(...)` для меню, HUD и логов.
+- `OnFluteCommsChanged(...)` для синхронизации кеша при создании, снятии или истечении блока.
+- `amx_gag`, `amx_ungag`, `amx_mute`, `amx_unmute` как командные алиасы.
+
+Подробный контракт для сторонних плагинов: [plugin-compatibility.md](plugin-compatibility.md).
+
 ## Revoice/ReAPI
 
 Revoice/ReAPI сборка компилируется отдельно. На production сервере версии ReHLDS, ReGameDLL и ReAPI должны совпадать по ожидаемым API minor versions. Если в логах есть сообщения вида `ReHLDS API minor version mismatch` или `ReGameDLL API minor version mismatch`, обновите серверные бинарники. В Docker validation такие warning'и относятся к базовому образу и не означают ошибку AMXX-плагина.

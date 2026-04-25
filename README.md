@@ -137,7 +137,7 @@ python3 tools/validate_cs16_server.py --revoice --container flute-cs16-validatio
 
 ## Совместимость со сторонними плагинами
 
-Для новых интеграций используйте:
+Для новых интеграций используйте основной include. Он дает стабильные enum, result-коды, forwards и доступ к полному состоянию блока:
 
 ```pawn
 #include <flutecms_cs16_bridge>
@@ -145,9 +145,11 @@ python3 tools/validate_cs16_server.py --revoice --container flute-cs16-validatio
 if (!flute_can_send_chat(id)) {
     return PLUGIN_HANDLED;
 }
+
+new FluteResult:result = flute_block_user_ex(target, admin, 600, FluteBlock_Both, "Spam", true);
 ```
 
-Для короткой адаптации существующих chat/voice/menu/vote плагинов есть wrapper:
+Для короткой адаптации существующих chat/voice/menu/vote/admin плагинов есть wrapper:
 
 ```pawn
 #include <flutecms_cs16_compat>
@@ -157,7 +159,7 @@ if (!cs16link_can_chat(id)) {
 }
 ```
 
-Доступны проверки chat/voice, получение причины/времени блока, создание и снятие блокировки. Подробности: [docs/plugin-compatibility.md](docs/plugin-compatibility.md).
+Доступны проверки chat/voice, причина/время/админ блока, создание и снятие блокировок с кодами ошибок, событие `OnFluteCommsChanged`, а также командные алиасы `amx_gag`, `amx_ungag`, `amx_mute`, `amx_unmute`. Подробности: [docs/plugin-compatibility.md](docs/plugin-compatibility.md).
 
 ## CI/CD
 

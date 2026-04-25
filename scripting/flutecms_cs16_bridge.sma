@@ -30,6 +30,7 @@ public plugin_init()
 	g_forwardReady = CreateMultiForward("OnFluteReady", ET_IGNORE, FP_CELL);
 	g_forwardAccessLoaded = CreateMultiForward("OnFluteAccessLoaded", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_STRING, FP_STRING);
 	g_forwardBlockAction = CreateMultiForward("OnFluteUserBlockAction", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_CELL);
+	g_forwardCommsChanged = CreateMultiForward("OnFluteCommsChanged", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_CELL, FP_CELL, FP_CELL, FP_STRING);
 
 	register_concmd("flute_status", "CmdStatus", ADMIN_RCON);
 	register_concmd("flute_sync_access", "CmdSyncAccess", ADMIN_RCON);
@@ -37,6 +38,10 @@ public plugin_init()
 	register_concmd("flute_kick", "CmdKick", ADMIN_KICK);
 	register_concmd("flute_gag", "CmdGag", ADMIN_BAN);
 	register_concmd("flute_ungag", "CmdUngag", ADMIN_BAN);
+	register_concmd("amx_gag", "CmdGag", ADMIN_BAN);
+	register_concmd("amx_ungag", "CmdUngag", ADMIN_BAN);
+	register_concmd("amx_mute", "CmdMute", ADMIN_BAN);
+	register_concmd("amx_unmute", "CmdUnmute", ADMIN_BAN);
 	register_concmd("amx_gagmenu", "CmdGagMenu", ADMIN_BAN);
 
 	register_clcmd("say", "FluteOnSay");
@@ -61,6 +66,10 @@ public plugin_end()
 	if (g_forwardBlockAction)
 	{
 		DestroyForward(g_forwardBlockAction);
+	}
+	if (g_forwardCommsChanged)
+	{
+		DestroyForward(g_forwardCommsChanged);
 	}
 }
 

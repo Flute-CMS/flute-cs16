@@ -12,6 +12,7 @@ new g_lastFailureTime;
 new g_forwardReady;
 new g_forwardAccessLoaded;
 new g_forwardBlockAction;
+new g_forwardCommsChanged;
 
 new g_joinedAt[FLUTE_MAX_PLAYERS + 1];
 new g_fluteUserId[FLUTE_MAX_PLAYERS + 1];

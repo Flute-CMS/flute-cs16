@@ -11,6 +11,25 @@ enum FluteBlockType
 	FluteBlock_Both = 3
 };
 
+enum FluteBlockAction
+{
+	FluteBlockAction_Removed = 0,
+	FluteBlockAction_Created = 1,
+	FluteBlockAction_Expired = 2,
+	FluteBlockAction_Updated = 3
+};
+
+enum FluteResult
+{
+	FluteResult_Error = 0,
+	FluteResult_Ok = 1,
+	FluteResult_NotReady = -1,
+	FluteResult_InvalidPlayer = -2,
+	FluteResult_Disabled = -3,
+	FluteResult_NoAccess = -4,
+	FluteResult_NotBlocked = -5
+};
+
 native bool:flute_is_ready();
 native flute_get_server_id();
 native flute_get_user_id(index);
@@ -30,7 +49,11 @@ native bool:flute_get_user_block_admin(index, admin[], maxlen);
 native bool:flute_block_user(index, admin, length_seconds, FluteBlockType:type, const reason[]);
 native bool:flute_unblock_user(index, admin);
 native bool:flute_reload_user(index);
+native FluteResult:flute_block_user_ex(index, admin, length_seconds, FluteBlockType:type, const reason[], bool:persist);
+native FluteResult:flute_unblock_user_ex(index, admin, bool:persist);
+native bool:flute_get_user_block_info(index, &block_id, &FluteBlockType:type, &created, &expired, &length, &admin_id, &admin_level, admin[], admin_len, reason[], reason_len);
 
 forward OnFluteReady(server_id);
 forward OnFluteAccessLoaded(index, user_id, admin_level, const flags[], const services[]);
 forward OnFluteUserBlockAction(index, admin, FluteBlockType:type, bool:created);
+forward OnFluteCommsChanged(index, admin, FluteBlockAction:action, FluteBlockType:type, block_id, expired, const reason[]);

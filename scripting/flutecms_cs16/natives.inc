@@ -30,6 +30,9 @@ public plugin_natives()
 	register_native("flute_block_user", "Native_BlockUser");
 	register_native("flute_unblock_user", "Native_UnblockUser");
 	register_native("flute_reload_user", "Native_ReloadUser");
+	register_native("flute_block_user_ex", "Native_BlockUserEx");
+	register_native("flute_unblock_user_ex", "Native_UnblockUserEx");
+	register_native("flute_get_user_block_info", "Native_GetUserBlockInfo");
 }
 
 public Native_IsReady(plugin, params)
@@ -146,6 +149,63 @@ public Native_BlockUser(plugin, params)
 public Native_UnblockUser(plugin, params)
 {
 	return FluteRemoveBlock(get_param(1), get_param(2), true);
+}
+
+public Native_BlockUserEx(plugin, params)
+{
+	new index = get_param(1);
+	new admin = get_param(2);
+	new result = FluteValidateBlockChange(index, admin, false);
+	if (result != FluteResult_Ok)
+	{
+		return result;
+	}
+
+	new reason[FLUTE_MAX_REASON];
+	get_string(5, reason, charsmax(reason));
+	return FluteApplyBlock(index, admin, get_param(3), get_param(4), reason, bool:get_param(6)) ? FluteResult_Ok : FluteResult_Error;
+}
+
+public Native_UnblockUserEx(plugin, params)
+{
+	new index = get_param(1);
+	new admin = get_param(2);
+	new result = FluteValidateBlockChange(index, admin, true);
+	if (result != FluteResult_Ok)
+	{
+		return result;
+	}
+
+	return FluteRemoveBlock(index, admin, bool:get_param(3)) ? FluteResult_Ok : FluteResult_Error;
+}
+
+public Native_GetUserBlockInfo(plugin, params)
+{
+	new index = get_param(1);
+	if (!FluteNativeIndexValid(index) || !g_blockType[index])
+	{
+		set_param_byref(2, 0);
+		set_param_byref(3, FluteBlock_None);
+		set_param_byref(4, 0);
+		set_param_byref(5, 0);
+		set_param_byref(6, 0);
+		set_param_byref(7, 0);
+		set_param_byref(8, 0);
+		set_string(9, "", get_param(10));
+		set_string(11, "", get_param(12));
+		return false;
+	}
+
+	set_param_byref(2, g_blockId[index]);
+	set_param_byref(3, g_blockType[index]);
+	set_param_byref(4, g_blockCreated[index]);
+	set_param_byref(5, g_blockExpired[index]);
+	set_param_byref(6, g_blockLength[index]);
+	set_param_byref(7, g_blockAdminId[index]);
+	set_param_byref(8, g_blockAdminLevel[index]);
+	set_string(9, g_blockAdminNick[index], get_param(10));
+	set_string(11, g_blockReason[index], get_param(12));
+	return true;
 }
 
 public Native_ReloadUser(plugin, params)
