@@ -68,7 +68,7 @@ public CmdPlayers(id, level, cid)
 		return PLUGIN_HANDLED;
 	}
 
-	static players[4096];
+	static players[FLUTE_MAX_JSON];
 	FluteBuildPlayersArray(players, charsmax(players));
 	console_print(id, players);
 	return PLUGIN_HANDLED;

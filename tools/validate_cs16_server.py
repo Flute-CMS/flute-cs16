@@ -72,6 +72,9 @@ def prepare_files(revoice: bool) -> None:
         raise SystemExit(f"Build artifact not found: {plugin_name}. Run tools/build.sh first.")
 
     shutil.copy2(plugin_path, VALIDATION / "addons/amxmodx/plugins/flutecms_cs16_bridge.amxx")
+    clans_plugin = ROOT / "dist" / "flutecms_cs16_clans.amxx"
+    if clans_plugin.exists():
+        shutil.copy2(clans_plugin, VALIDATION / "addons/amxmodx/plugins/flutecms_cs16_clans.amxx")
     shutil.copy2(TOOLS / "easyhttp-linux/release_linux_v1.4.0/addons/amxmodx/modules/easy_http_amxx_i386.so", VALIDATION / "addons/amxmodx/modules/easy_http_amxx_i386.so")
     shutil.copy2(TOOLS / "easyhttp-linux/release_linux_v1.4.0/addons/amxmodx/data/amxx_easy_http_cacert.pem", VALIDATION / "addons/amxmodx/data/amxx_easy_http_cacert.pem")
 
@@ -81,11 +84,17 @@ def prepare_files(revoice: bool) -> None:
             fh.write("\nreapi\n")
 
     shutil.copy2(ROOT / "data/lang/flutecms_cs16_bridge.txt", VALIDATION / "addons/amxmodx/data/lang/flutecms_cs16_bridge.txt")
+    if (ROOT / "data/lang/flutecms_cs16_clans.txt").exists():
+        shutil.copy2(ROOT / "data/lang/flutecms_cs16_clans.txt", VALIDATION / "addons/amxmodx/data/lang/flutecms_cs16_clans.txt")
     cfg_dir = VALIDATION / "addons/amxmodx/configs/plugins/FluteCMS"
     cfg_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "configs/plugins/FluteCMS/flutecms_cs16_bridge.cfg", cfg_dir / "flutecms_cs16_bridge.cfg")
+    if (ROOT / "configs/plugins/FluteCMS/flutecms_cs16_clans.cfg").exists():
+        shutil.copy2(ROOT / "configs/plugins/FluteCMS/flutecms_cs16_clans.cfg", cfg_dir / "flutecms_cs16_clans.cfg")
     with (VALIDATION / "addons/amxmodx/configs/plugins.ini").open("a", encoding="utf-8") as fh:
         fh.write("\nflutecms_cs16_bridge.amxx\n")
+        if clans_plugin.exists():
+            fh.write("flutecms_cs16_clans.amxx\n")
 
 
 def append_api_config(api_base: str, token: str) -> None:
@@ -95,6 +104,12 @@ def append_api_config(api_base: str, token: str) -> None:
         fh.write(f'flute_server_token "{token}"\n')
         fh.write('flute_poll_interval "10.0"\n')
         fh.write('flute_debug "1"\n')
+    clans_cfg = VALIDATION / "addons/amxmodx/configs/plugins/FluteCMS/flutecms_cs16_clans.cfg"
+    if clans_cfg.exists():
+        with clans_cfg.open("a", encoding="utf-8") as fh:
+            fh.write(f'\nflute_clans_api_base "{api_base}"\n')
+            fh.write(f'flute_clans_server_token "{token}"\n')
+            fh.write('flute_clans_debug "1"\n')
 
 
 def main() -> None:

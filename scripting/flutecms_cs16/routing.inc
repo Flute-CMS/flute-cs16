@@ -102,6 +102,11 @@ stock bool:FluteCanReceiveComms(receiver, sender, type, bool:teamOnly)
 		return false;
 	}
 
+	if (type && FluteIsBlocked(sender, type))
+	{
+		return false;
+	}
+
 	if (teamOnly && !FluteSameTeam(receiver, sender))
 	{
 		return false;

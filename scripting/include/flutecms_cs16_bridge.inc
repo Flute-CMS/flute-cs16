@@ -50,7 +50,9 @@ native bool:flute_block_user(index, admin, length_seconds, FluteBlockType:type, 
 native bool:flute_unblock_user(index, admin);
 native bool:flute_reload_user(index);
 native FluteResult:flute_block_user_ex(index, admin, length_seconds, FluteBlockType:type, const reason[], bool:persist);
+native FluteResult:flute_update_user_block_ex(index, admin, length_seconds, FluteBlockType:type, const reason[], bool:persist);
 native FluteResult:flute_unblock_user_ex(index, admin, bool:persist);
+native FluteResult:flute_unblock_user_type(index, admin, FluteBlockType:type, bool:persist);
 native bool:flute_get_user_block_info(index, &block_id, &FluteBlockType:type, &created, &expired, &length, &admin_id, &admin_level, admin[], admin_len, reason[], reason_len);
 native bool:flute_can_receive_comms(receiver, sender, FluteBlockType:type, bool:team_only = false);
 native FluteBlockType:flute_get_personal_mute(receiver, sender);

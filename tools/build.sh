@@ -61,6 +61,11 @@ COMMON_INCLUDES=(
   LD_LIBRARY_PATH="$COMPILER_DIR:${LD_LIBRARY_PATH:-}" "$COMPILER" "scripting/flutecms_cs16_bridge.sma" "-odist/flutecms_cs16_bridge_engine.amxx" "${COMMON_INCLUDES[@]}"
 )
 
+(
+  cd "$ROOT"
+  LD_LIBRARY_PATH="$COMPILER_DIR:${LD_LIBRARY_PATH:-}" "$COMPILER" "scripting/flutecms_cs16_clans.sma" "-odist/flutecms_cs16_clans.amxx" "${COMMON_INCLUDES[@]}"
+)
+
 if [[ "$SKIP_REVOICE" != "1" ]]; then
   (
     cd "$ROOT"

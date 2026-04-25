@@ -23,6 +23,7 @@ new g_services[FLUTE_MAX_PLAYERS + 1][FLUTE_MAX_SERVICES];
 
 new g_blockId[FLUTE_MAX_PLAYERS + 1];
 new g_blockType[FLUTE_MAX_PLAYERS + 1];
+new g_blockChannelExpired[FLUTE_MAX_PLAYERS + 1][4];
 new g_blockCreated[FLUTE_MAX_PLAYERS + 1];
 new g_blockExpired[FLUTE_MAX_PLAYERS + 1];
 new g_blockLength[FLUTE_MAX_PLAYERS + 1];

@@ -57,6 +57,11 @@ stock FluteResult:cs16link_block_ex(index, admin, length_seconds, FluteBlockType
 	return flute_block_user_ex(index, admin, length_seconds, type, reason, persist);
 }
 
+stock FluteResult:cs16link_update_block(index, admin, length_seconds, FluteBlockType:type, const reason[], bool:persist = true)
+{
+	return flute_update_user_block_ex(index, admin, length_seconds, type, reason, persist);
+}
+
 stock bool:cs16link_unblock(index, admin)
 {
 	return flute_unblock_user(index, admin);
@@ -65,6 +70,11 @@ stock bool:cs16link_unblock(index, admin)
 stock FluteResult:cs16link_unblock_ex(index, admin, bool:persist = true)
 {
 	return flute_unblock_user_ex(index, admin, persist);
+}
+
+stock FluteResult:cs16link_unblock_type(index, admin, FluteBlockType:type, bool:persist = true)
+{
+	return flute_unblock_user_type(index, admin, type, persist);
 }
 
 stock cs16link_block_expire(index)

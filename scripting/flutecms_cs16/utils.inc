@@ -74,6 +74,18 @@ stock FluteEscapeJson(const input[], output[], maxlen)
 				output[pos++] = 92;
 				output[pos++] = 'n';
 			}
+			case 13:
+			{
+				if (pos + 2 >= maxlen) break;
+				output[pos++] = 92;
+				output[pos++] = 'r';
+			}
+			case 9:
+			{
+				if (pos + 2 >= maxlen) break;
+				output[pos++] = 92;
+				output[pos++] = 't';
+			}
 			default:
 			{
 				output[pos++] = input[i];
@@ -197,7 +209,7 @@ stock bool:FluteHttpOk(EzHttpRequest:request_id, const context[])
 	return true;
 }
 
-stock FluteApiRequest(const method[], const endpoint[], const callback[], const body[] = "")
+stock FluteApiRequest(const method[], const endpoint[], const callback[], const body[] = "", const userData[] = "")
 {
 	new url[FLUTE_MAX_URL], token[FLUTE_MAX_TOKEN];
 	FluteBuildEndpoint(endpoint, url, charsmax(url));
@@ -218,6 +230,10 @@ stock FluteApiRequest(const method[], const endpoint[], const callback[], const 
 	if (body[0])
 	{
 		ezhttp_option_set_body(options, body);
+	}
+	if (userData[0])
+	{
+		ezhttp_option_set_user_data(options, userData, strlen(userData) + 1);
 	}
 
 	if (equal(method, "POST"))
@@ -415,6 +431,8 @@ stock FluteClearPlayerState(index)
 
 	g_blockId[index] = 0;
 	g_blockType[index] = 0;
+	g_blockChannelExpired[index][FluteBlock_Chat] = 0;
+	g_blockChannelExpired[index][FluteBlock_Voice] = 0;
 	g_blockCreated[index] = 0;
 	g_blockExpired[index] = 0;
 	g_blockLength[index] = 0;

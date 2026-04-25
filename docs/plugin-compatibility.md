@@ -64,6 +64,18 @@ if (result != FluteResult_Ok) {
 }
 ```
 
+Для изменения уже активной блокировки используйте exact-update native. Он не объединяет типы, а выставляет переданный тип как итоговый:
+
+```pawn
+flute_update_user_block_ex(target, admin, 900, FluteBlock_Chat, "Edited", true)
+```
+
+Для снятия только одного канала используйте partial-unblock native. Так `FluteBlock_Voice` не снимает chat gag:
+
+```pawn
+flute_unblock_user_type(target, admin, FluteBlock_Voice, true)
+```
+
 Полное состояние блока можно получить одним вызовом:
 
 ```pawn
@@ -95,8 +107,10 @@ cs16link_can_receive_voice(receiver, sender)
 cs16link_is_blocked(id, FLUTE_COMM_BOTH)
 cs16link_block(id, admin, 600, FLUTE_COMM_BOTH, "Spam")
 cs16link_block_ex(id, admin, 600, FLUTE_COMM_BOTH, "Spam", true)
+cs16link_update_block(id, admin, 900, FLUTE_COMM_CHAT, "Edited", true)
 cs16link_unblock(id, admin)
 cs16link_unblock_ex(id, admin, true)
+cs16link_unblock_type(id, admin, FLUTE_COMM_VOICE, true)
 cs16link_block_id(id)
 cs16link_block_type(id)
 cs16link_block_length(id)

@@ -73,6 +73,18 @@ class Handler(BaseHTTPRequestHandler):
             self._record()
             self._json(401, {"ok": False, "error": "unauthorized"})
             return False
+        parsed = urlparse(self.path)
+        path = parsed.path
+        plugin = self.headers.get("x-flute-plugin", "")
+        expected_plugins = {"flutecms-cs16-bridge"}
+        if path.startswith("/api/cs16/clans/"):
+            expected_plugins = {"flutecms-cs16-clans"}
+        elif path == "/api/cs16/server":
+            expected_plugins = {"flutecms-cs16-bridge", "flutecms-cs16-clans"}
+        if plugin not in expected_plugins:
+            self._record()
+            self._json(400, {"ok": False, "error": "bad_plugin_header"})
+            return False
         return True
 
     def do_GET(self) -> None:
@@ -143,6 +155,45 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"authid": steamid, "active": False})
             return
 
+        if path == "/api/cs16/clans/player":
+            q = parse_qs(parsed.query)
+            steamid = q.get("steamid", ["STEAM_0:1:1"])[0]
+            self._json(200, {
+                "steamid": steamid,
+                "user_id": 15,
+                "clan": {
+                    "id": 7,
+                    "name": "Validation Clan",
+                    "tag": "VAL",
+                    "role": "leader",
+                    "tag_enabled": True,
+                    "credits": 100,
+                    "treasury": 500,
+                    "health_bonus": 15,
+                    "armor_bonus": 25,
+                    "damage_bonus_percent": 5,
+                    "speed_bonus_percent": 5,
+                    "gravity_percent": 90,
+                    "silent_steps": True,
+                    "permissions": ["leader", "invite", "accept", "kick", "role"],
+                },
+            })
+            return
+
+        if path == "/api/cs16/clans/top":
+            self._json(200, {"data": [
+                {"id": 7, "rank": 1, "name": "Validation Clan", "tag": "VAL", "rating": 100, "members": 5},
+                {"id": 8, "rank": 2, "name": "Second Clan", "tag": "SEC", "rating": 50, "members": 3},
+            ]})
+            return
+
+        if path.startswith("/api/cs16/clans/") and path.endswith("/members"):
+            self._json(200, {"data": [
+                {"steamid": "STEAM_0:1:123", "name": "Tester", "role": "leader", "damage": 1200, "online": True},
+                {"steamid": "STEAM_0:1:124", "name": "Member", "role": "member", "damage": 300, "online": False},
+            ]})
+            return
+
         self._json(404, {"ok": False, "error": "not_found"})
 
     def do_POST(self) -> None:
@@ -194,6 +245,27 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if method == "POST" and path == "/api/cs16/events":
+            self._json(200, {"ok": True})
+            return
+
+        if method == "POST" and path in {
+            "/api/cs16/clans/chat",
+            "/api/cs16/clans/create",
+            "/api/cs16/clans/invites",
+            "/api/cs16/clans/requests",
+            "/api/cs16/clans/requests/accept",
+            "/api/cs16/clans/requests/reject",
+            "/api/cs16/clans/members/kick",
+            "/api/cs16/clans/members/role",
+            "/api/cs16/clans/tag",
+            "/api/cs16/clans/shop/purchase",
+            "/api/cs16/clans/settings",
+            "/api/cs16/clans/treasury/deposit",
+            "/api/cs16/clans/treasury/withdraw",
+            "/api/cs16/clans/credits/transfer",
+            "/api/cs16/clans/leave",
+            "/api/cs16/clans/activity",
+        }:
             self._json(200, {"ok": True})
             return
 

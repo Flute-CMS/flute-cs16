@@ -44,7 +44,7 @@ Payload contains server and online player snapshot.
 ```json
 {
   "server_id": 1,
-  "plugin_version": "0.1.0",
+  "plugin_version": "0.1.3",
   "map": "de_dust2",
   "hostname": "Server",
   "players": [
@@ -116,10 +116,27 @@ Preferred response:
         "type": "both",
         "reason": "Spam"
       }
+    },
+    {
+      "id": 1003,
+      "name": "unmute",
+      "args": {
+        "target": "STEAM_0:1:123",
+        "type": "voice"
+      }
     }
   ]
 }
 ```
+
+Structured command names:
+
+- `kick` requires `target` and optional `reason`.
+- `gag` creates or extends a comms block. `type` can be `chat`, `voice`, or `both`; default is `both`.
+- `mute` creates or extends a voice block. `type` can override the default.
+- `ungag` removes a block. Default is `both` for compatibility with older CMS queues; set `type: "chat"` for chat-only removal.
+- `unmute` removes a voice block by default; set `type` if a CMS action needs different behavior.
+- `unblock` removes the whole active block.
 
 Legacy raw command shape is accepted only when `flute_queue_allow_raw=1`:
 

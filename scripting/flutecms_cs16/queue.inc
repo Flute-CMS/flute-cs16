@@ -29,7 +29,7 @@ public FlutePoll()
 
 stock FluteSendHeartbeat()
 {
-	static players[4096], body[FLUTE_MAX_JSON];
+	static players[FLUTE_MAX_JSON], body[FLUTE_MAX_JSON];
 	new map[64], hostname[96], eHostname[160];
 	FluteBuildPlayersArray(players, charsmax(players));
 	get_mapname(map, charsmax(map));
@@ -161,19 +161,36 @@ stock bool:FluteExecuteStructuredCommand(JSON:item, const name[])
 			json_free(args);
 			return false;
 		}
-		FluteApplyBlock(target, 0, length, FluteBlockTypeFromString(typeArg), reason, true);
+		FluteApplyBlock(target, 0, length, typeArg[0] ? FluteBlockTypeFromString(typeArg) : (equali(name, "mute") ? FluteBlock_Voice : FluteBlock_Both), reason, true);
 		json_free(args);
 		return true;
 	}
 
-	if (equali(name, "ungag") || equali(name, "unmute"))
+	if (equali(name, "ungag") || equali(name, "unmute") || equali(name, "unblock"))
 	{
 		if (!target)
 		{
 			json_free(args);
 			return false;
 		}
-		FluteRemoveBlock(target, 0, true);
+		new removeType = FluteBlock_Both;
+		if (typeArg[0])
+		{
+			removeType = FluteBlockTypeFromString(typeArg);
+		}
+		else if (equali(name, "unmute"))
+		{
+			removeType = FluteBlock_Voice;
+		}
+
+		if (removeType == FluteBlock_Both)
+		{
+			FluteRemoveBlock(target, 0, true);
+		}
+		else
+		{
+			FluteRemoveBlockType(target, 0, removeType, true);
+		}
 		json_free(args);
 		return true;
 	}

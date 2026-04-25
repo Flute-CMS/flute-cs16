@@ -4,7 +4,7 @@
 #define _flute_constants_included
 
 #define FLUTE_PLUGIN_NAME		"FluteCMS CS16 Bridge"
-#define FLUTE_PLUGIN_VERSION	"0.1.2"
+#define FLUTE_PLUGIN_VERSION	"0.1.3"
 #define FLUTE_PLUGIN_AUTHOR		"Flute CMS"
 
 #define FLUTE_MAX_PLAYERS		32

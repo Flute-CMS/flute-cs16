@@ -129,7 +129,7 @@ stock HandleSorry(id)
 	{
 		if (FluteIsValidClient(admin) && is_user_admin(admin))
 		{
-			FluteChat(admin, "Игрок %s просит снять блокировку.", name);
+			FluteChat(admin, "%L", admin, "FLUTE_SORRY_ADMIN", name);
 		}
 	}
 

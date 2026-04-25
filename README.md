@@ -4,6 +4,8 @@ AMX Mod X плагин для Counter-Strike 1.6, который связыва�
 
 Плагин отвечает за серверную часть интеграции: синхронизацию игроков и прав, heartbeat сервера, блокировки чата и голоса, меню gag/mute, очередь команд из CMS и audit events.
 
+В комплекте также есть отдельный плагин кланов `flutecms_cs16_clans.amxx`: клан-профиль игрока, создание клана, топы по credits/kills/deaths/KDR, клан-чат, заявки/приглашения, роли, управление участниками, настройки клана, казна, клан-тег, shop-бонусы HP/armor/damage/speed/gravity/silent, перевод кредитов и отправка damage/kills/deaths/credits в Flute CMS.
+
 ## Что умеет
 
 - Регистрирует сервер в Flute CMS по токену.
@@ -20,6 +22,7 @@ AMX Mod X плагин для Counter-Strike 1.6, который связыва�
 - Поддерживает обычную engine-сборку, Revoice/ReAPI-сборку и VTC API-сборку.
 - Экспортирует natives для сторонних AMXX-плагинов.
 - Имеет compatibility include для chat/voice/menu/vote плагинов: `flutecms_cs16_compat.inc`.
+- Отдельный clan-плагин экспортирует `flutecms_cs16_clans.inc`.
 
 ## Требования
 
@@ -37,13 +40,23 @@ AMX Mod X плагин для Counter-Strike 1.6, который связыва�
 addons/amxmodx/plugins/flutecms_cs16_bridge.amxx
 addons/amxmodx/plugins/flutecms_cs16_bridge_revoice.amxx
 addons/amxmodx/plugins/flutecms_cs16_bridge_vtc.amxx
+addons/amxmodx/plugins/flutecms_cs16_clans.amxx
 addons/amxmodx/configs/plugins/FluteCMS/flutecms_cs16_bridge.cfg
+addons/amxmodx/configs/plugins/FluteCMS/flutecms_cs16_clans.cfg
 addons/amxmodx/data/lang/flutecms_cs16_bridge.txt
+addons/amxmodx/data/lang/flutecms_cs16_clans.txt
 addons/amxmodx/scripting/include/flutecms_cs16_bridge.inc
 addons/amxmodx/scripting/include/flutecms_cs16_compat.inc
+addons/amxmodx/scripting/include/flutecms_cs16_clans.inc
 ```
 
 В `plugins.ini` подключайте только один бинарник: обычный `flutecms_cs16_bridge.amxx`, Revoice/ReAPI `flutecms_cs16_bridge_revoice.amxx` или VoiceTranscoder/VTC_Api `flutecms_cs16_bridge_vtc.amxx`.
+
+Кланы подключаются отдельно:
+
+```text
+flutecms_cs16_clans.amxx
+```
 
 Добавьте в `addons/amxmodx/configs/plugins.ini`:
 
@@ -59,6 +72,8 @@ flute_server_token "long-random-token-from-flute"
 ```
 
 Основной конфиг специально короткий. Все дополнительные CVAR описаны в [docs/config-reference.md](docs/config-reference.md).
+
+Если установлен plugin кланов, его `flute_clans_api_base` и `flute_clans_server_token` можно оставить пустыми: он возьмет URL и token из bridge-конфига.
 
 ## Сборка
 
@@ -139,6 +154,10 @@ python3 tools/validate_cs16_server.py --revoice --container flute-cs16-validatio
 
 Полный контракт: [docs/flute-api-contract.md](docs/flute-api-contract.md).
 
+Контракт кланов: [docs/clans-api-contract.md](docs/clans-api-contract.md).
+
+Инструкция по кланам: [docs/clans-integration-ru.md](docs/clans-integration-ru.md), [docs/clans-integration-en.md](docs/clans-integration-en.md).
+
 Что нужно реализовать на стороне Flute CMS перед production: [docs/flute-backend-checklist.md](docs/flute-backend-checklist.md).
 
 ## Совместимость со сторонними плагинами
@@ -165,7 +184,7 @@ if (!cs16link_can_chat(id)) {
 }
 ```
 
-Доступны проверки chat/voice, routing-проверки receiver/sender, personal mute API, причина/время/админ блока, создание и снятие блокировок с кодами ошибок, событие `OnFluteCommsChanged`, а также командные алиасы `amx_gag`, `amx_ungag`, `amx_mute`, `amx_unmute`. Подробности: [docs/plugin-compatibility.md](docs/plugin-compatibility.md).
+Доступны проверки chat/voice, routing-проверки receiver/sender, personal mute API, причина/время/админ блока, создание, exact-update и частичное снятие блокировок с кодами ошибок, событие `OnFluteCommsChanged`, а также командные алиасы `amx_gag`, `amx_ungag`, `amx_mute`, `amx_unmute`. Подробности: [docs/plugin-compatibility.md](docs/plugin-compatibility.md).
 
 ## CI/CD
 

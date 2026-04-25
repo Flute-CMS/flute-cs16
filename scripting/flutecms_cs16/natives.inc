@@ -31,7 +31,9 @@ public plugin_natives()
 	register_native("flute_unblock_user", "Native_UnblockUser");
 	register_native("flute_reload_user", "Native_ReloadUser");
 	register_native("flute_block_user_ex", "Native_BlockUserEx");
+	register_native("flute_update_user_block_ex", "Native_UpdateBlockEx");
 	register_native("flute_unblock_user_ex", "Native_UnblockUserEx");
+	register_native("flute_unblock_user_type", "Native_UnblockUserType");
 	register_native("flute_get_user_block_info", "Native_GetUserBlockInfo");
 	register_native("flute_can_receive_comms", "Native_CanReceiveComms");
 	register_native("flute_get_personal_mute", "Native_GetPersonalMute");
@@ -180,6 +182,46 @@ public Native_UnblockUserEx(plugin, params)
 	}
 
 	return FluteRemoveBlock(index, admin, bool:get_param(3)) ? FluteResult_Ok : FluteResult_Error;
+}
+
+public Native_UpdateBlockEx(plugin, params)
+{
+	new index = get_param(1);
+	new admin = get_param(2);
+	new result = FluteValidateBlockChange(index, admin, true);
+	if (result != FluteResult_Ok)
+	{
+		return result;
+	}
+
+	new type = FluteNormalizeBlockType(get_param(4));
+	if (!type)
+	{
+		return FluteResult_Error;
+	}
+
+	new reason[FLUTE_MAX_REASON];
+	get_string(5, reason, charsmax(reason));
+	return FluteUpdateBlock(index, admin, get_param(3), type, reason, bool:get_param(6)) ? FluteResult_Ok : FluteResult_Error;
+}
+
+public Native_UnblockUserType(plugin, params)
+{
+	new index = get_param(1);
+	new admin = get_param(2);
+	new result = FluteValidateBlockChange(index, admin, true);
+	if (result != FluteResult_Ok)
+	{
+		return result;
+	}
+
+	new type = FluteNormalizeBlockType(get_param(3));
+	if (!type || !(g_blockType[index] & type))
+	{
+		return FluteResult_NotBlocked;
+	}
+
+	return FluteRemoveBlockType(index, admin, type, bool:get_param(4)) ? FluteResult_Ok : FluteResult_Error;
 }
 
 public Native_GetUserBlockInfo(plugin, params)
