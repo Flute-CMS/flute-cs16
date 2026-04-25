@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install AMXX compiler runtime
+        shell: bash
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y libc6:i386 libstdc++6:i386 unzip
+
+      - name: Build AMXX plugins
+        shell: bash
+        run: bash ./tools/build.sh
+
+      - name: Package
+        shell: bash
+        run: python3 ./tools/package_release.py
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/flutecms-cs16-bridge.zip
+            dist/flutecms_cs16_bridge.amxx
+            dist/flutecms_cs16_bridge_engine.amxx
+            dist/flutecms_cs16_bridge_revoice.amxx

@@ -1,0 +1,5 @@
+.tools/
+.validation/
+dist/
+*.amxx
+*.amx
