@@ -14,13 +14,13 @@ stock FluteRegisterCvars()
 	g_cvar[CVAR_FAIL_BACKOFF] = create_cvar("flute_fail_backoff_seconds", "120.0");
 	g_cvar[CVAR_QUEUE_ENABLED] = create_cvar("flute_queue_enabled", "1");
 	g_cvar[CVAR_QUEUE_ALLOW_RAW] = create_cvar("flute_queue_allow_raw", "0");
-	g_cvar[CVAR_QUEUE_ALLOW_PREFIXES] = create_cvar("flute_queue_allow_prefixes", "flute_kick,flute_gag,flute_ungag,amx_ban,amx_unban");
+	g_cvar[CVAR_QUEUE_ALLOW_PREFIXES] = create_cvar("flute_queue_allow_prefixes", "flute_kick,flute_gag,flute_ungag,amx_gag,amx_ungag,amx_mute,amx_unmute,amx_ban,amx_unban");
 	g_cvar[CVAR_ACCESS_ENABLED] = create_cvar("flute_access_enabled", "1");
 	g_cvar[CVAR_ACCESS_CACHE] = create_cvar("flute_access_cache_seconds", "300");
 	g_cvar[CVAR_DEFAULT_ADMIN_LEVEL] = create_cvar("flute_default_admin_level", "0");
 	g_cvar[CVAR_DELETE_EXPIRED_ACCESS] = create_cvar("flute_delete_expired_access", "0");
 	g_cvar[CVAR_COMMS_ENABLED] = create_cvar("flute_comms_enabled", "1");
-	g_cvar[CVAR_COMMS_PERSIST_MIN] = create_cvar("flute_comms_persist_min_seconds", "300");
+	g_cvar[CVAR_COMMS_PERSIST_MIN] = create_cvar("flute_comms_persist_min_seconds", "-1");
 	g_cvar[CVAR_GAG_TIMES] = create_cvar("flute_gag_times", "1i,5i,10i,30i,1h,1d,1w,1m");
 	g_cvar[CVAR_GAG_REASONS] = create_cvar("flute_gag_reasons", "Flood/Spam,Insults,Microphone spam,Advertising,Admin decision");
 	g_cvar[CVAR_GAG_IMMUNITY] = create_cvar("flute_gag_immunity_flags", "a");

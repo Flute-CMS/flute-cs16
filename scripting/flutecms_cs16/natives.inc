@@ -33,6 +33,9 @@ public plugin_natives()
 	register_native("flute_block_user_ex", "Native_BlockUserEx");
 	register_native("flute_unblock_user_ex", "Native_UnblockUserEx");
 	register_native("flute_get_user_block_info", "Native_GetUserBlockInfo");
+	register_native("flute_can_receive_comms", "Native_CanReceiveComms");
+	register_native("flute_get_personal_mute", "Native_GetPersonalMute");
+	register_native("flute_set_personal_mute", "Native_SetPersonalMute");
 }
 
 public Native_IsReady(plugin, params)
@@ -205,6 +208,36 @@ public Native_GetUserBlockInfo(plugin, params)
 	set_param_byref(8, g_blockAdminLevel[index]);
 	set_string(9, g_blockAdminNick[index], get_param(10));
 	set_string(11, g_blockReason[index], get_param(12));
+	return true;
+}
+
+public Native_CanReceiveComms(plugin, params)
+{
+	return FluteCanReceiveComms(get_param(1), get_param(2), get_param(3), bool:get_param(4));
+}
+
+public Native_GetPersonalMute(plugin, params)
+{
+	new receiver = get_param(1);
+	new sender = get_param(2);
+	if (!FluteNativeIndexValid(receiver) || !FluteNativeIndexValid(sender))
+	{
+		return FluteBlock_None;
+	}
+
+	return g_personalMuteType[receiver][sender];
+}
+
+public Native_SetPersonalMute(plugin, params)
+{
+	new receiver = get_param(1);
+	new sender = get_param(2);
+	if (!FluteNativeIndexValid(receiver) || !FluteNativeIndexValid(sender))
+	{
+		return false;
+	}
+
+	g_personalMuteType[receiver][sender] = get_param(3) & FluteBlock_Both;
 	return true;
 }
 

@@ -99,6 +99,28 @@ stock FluteEmitCommsChanged(index, admin, action, type, blockId, expire, const r
 	ExecuteForward(g_forwardCommsChanged, ret, index, admin, action, type, blockId, expire, reason);
 }
 
+stock bool:FluteShouldPersistBlock(lengthSeconds)
+{
+	if (lengthSeconds <= 0)
+	{
+		return true;
+	}
+
+	new minSeconds = get_pcvar_num(g_cvar[CVAR_COMMS_PERSIST_MIN]);
+	if (minSeconds >= 0)
+	{
+		return bool:(lengthSeconds >= minSeconds);
+	}
+
+	new timeleft = get_timeleft();
+	if (timeleft <= 0)
+	{
+		return true;
+	}
+
+	return bool:(lengthSeconds > timeleft);
+}
+
 stock bool:FluteApplyBlock(index, admin, lengthSeconds, type, const reason[], bool:persist)
 {
 	if (!FluteIsValidClient(index) || get_pcvar_num(g_cvar[CVAR_COMMS_ENABLED]) <= 0)
@@ -139,7 +161,7 @@ stock bool:FluteApplyBlock(index, admin, lengthSeconds, type, const reason[], bo
 	ExecuteForward(g_forwardBlockAction, ret, index, admin, type, true);
 	FluteEmitCommsChanged(index, admin, FluteBlockAction_Created, type, g_blockId[index], g_blockExpired[index], g_blockReason[index]);
 
-	if (persist && lengthSeconds >= get_pcvar_num(g_cvar[CVAR_COMMS_PERSIST_MIN]))
+	if (persist && FluteShouldPersistBlock(lengthSeconds))
 	{
 		FlutePersistBlock(index);
 	}

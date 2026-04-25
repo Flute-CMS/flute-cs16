@@ -9,7 +9,8 @@
 - Загружает права игрока по `SteamID/IP/name`.
 - Поддерживает `STEAM_`, `VALVE_`, `LAN`, `PENDING`.
 - Создает, изменяет и удаляет chat/voice блокировки.
-- Блокирует чат, голос, персональный mute и spam voice.
+- Блокирует чат, голос, персональный mute по типам и spam voice.
+- Повторяет routing `sv_alltalk` 0..5 для чата и голоса.
 - Дает меню `/gag`, `amx_gagmenu`, `/mute`, `/sorry`.
 - Принимает очередь команд из Flute CMS.
 - Отправляет audit events на `/events`.
@@ -51,11 +52,19 @@ amxxpc flutecms_cs16_bridge.sma FLUTE_USE_REAPI_VTC=1 -iinclude -i/path/to/reapi
 
 ```text
 addons/amxmodx/plugins/flutecms_cs16_bridge.amxx
+addons/amxmodx/plugins/flutecms_cs16_bridge_revoice.amxx
+addons/amxmodx/plugins/flutecms_cs16_bridge_vtc.amxx
 addons/amxmodx/configs/plugins/FluteCMS/flutecms_cs16_bridge.cfg
 addons/amxmodx/data/lang/flutecms_cs16_bridge.txt
 addons/amxmodx/scripting/include/flutecms_cs16_bridge.inc
 addons/amxmodx/scripting/include/flutecms_cs16_compat.inc
 ```
+
+Скопируйте все бинарники или только нужный, но в `plugins.ini` подключайте один вариант:
+
+- `flutecms_cs16_bridge.amxx` - обычный engine voice.
+- `flutecms_cs16_bridge_revoice.amxx` - Revoice/ReAPI.
+- `flutecms_cs16_bridge_vtc.amxx` - VoiceTranscoder/VTC_Api.
 
 3. Добавьте в `addons/amxmodx/configs/plugins.ini`:
 
@@ -141,6 +150,8 @@ python3 tools/validate_cs16_server.py --revoice --wait-seconds 18
 Основные точки интеграции:
 
 - `flute_can_send_chat(id)` и `flute_can_use_voice(id)` для кастомных чатов и voice-хелперов.
+- `flute_can_receive_comms(receiver, sender, type, team_only)` для плагинов, которые сами форматируют чат или голос.
+- `flute_get_personal_mute(...)` и `flute_set_personal_mute(...)` для своих mute-меню.
 - `flute_block_user_ex(...)` и `flute_unblock_user_ex(...)` для vote gag/mute и админских меню; возвращают `FluteResult`, а не только `true/false`.
 - `flute_get_user_block_info(...)` для меню, HUD и логов.
 - `OnFluteCommsChanged(...)` для синхронизации кеша при создании, снятии или истечении блока.

@@ -13,7 +13,9 @@ AMX Mod X плагин для Counter-Strike 1.6, который связыва�
 - Сохраняет длительные блокировки через API.
 - Не дает админам с меньшим уровнем снимать блокировки админов выше уровнем.
 - Дает команды `/gag`, `/mute`, `/sorry`, `amx_gagmenu`.
-- Поддерживает персональный mute.
+- Поддерживает персональный mute по типам: chat, voice или chat+voice.
+- Повторяет routing `sv_alltalk` 0..5 для чата и голоса, включая grace time после смерти.
+- Реализует `+teamvoice`: живые противники не слышат командный голос.
 - Умеет автоматически блокировать голос за spam voice.
 - Поддерживает обычную engine-сборку, Revoice/ReAPI-сборку и VTC API-сборку.
 - Экспортирует natives для сторонних AMXX-плагинов.
@@ -33,11 +35,15 @@ AMX Mod X плагин для Counter-Strike 1.6, который связыва�
 
 ```text
 addons/amxmodx/plugins/flutecms_cs16_bridge.amxx
+addons/amxmodx/plugins/flutecms_cs16_bridge_revoice.amxx
+addons/amxmodx/plugins/flutecms_cs16_bridge_vtc.amxx
 addons/amxmodx/configs/plugins/FluteCMS/flutecms_cs16_bridge.cfg
 addons/amxmodx/data/lang/flutecms_cs16_bridge.txt
 addons/amxmodx/scripting/include/flutecms_cs16_bridge.inc
 addons/amxmodx/scripting/include/flutecms_cs16_compat.inc
 ```
+
+В `plugins.ini` подключайте только один бинарник: обычный `flutecms_cs16_bridge.amxx`, Revoice/ReAPI `flutecms_cs16_bridge_revoice.amxx` или VoiceTranscoder/VTC_Api `flutecms_cs16_bridge_vtc.amxx`.
 
 Добавьте в `addons/amxmodx/configs/plugins.ini`:
 
@@ -159,7 +165,7 @@ if (!cs16link_can_chat(id)) {
 }
 ```
 
-Доступны проверки chat/voice, причина/время/админ блока, создание и снятие блокировок с кодами ошибок, событие `OnFluteCommsChanged`, а также командные алиасы `amx_gag`, `amx_ungag`, `amx_mute`, `amx_unmute`. Подробности: [docs/plugin-compatibility.md](docs/plugin-compatibility.md).
+Доступны проверки chat/voice, routing-проверки receiver/sender, personal mute API, причина/время/админ блока, создание и снятие блокировок с кодами ошибок, событие `OnFluteCommsChanged`, а также командные алиасы `amx_gag`, `amx_ungag`, `amx_mute`, `amx_unmute`. Подробности: [docs/plugin-compatibility.md](docs/plugin-compatibility.md).
 
 ## CI/CD
 

@@ -83,7 +83,7 @@ public FluteOnSayTeam(id)
 
 stock FluteRelayChat(sender, const text[], bool:teamOnly)
 {
-	new name[32], message[224], senderTeam = get_user_team(sender);
+	new name[32], message[224];
 	get_user_name(sender, name, charsmax(name));
 
 	if (teamOnly)
@@ -97,12 +97,7 @@ stock FluteRelayChat(sender, const text[], bool:teamOnly)
 
 	for (new i = 1; i <= FLUTE_MAX_PLAYERS; i++)
 	{
-		if (!FluteIsValidClient(i) || g_personalMute[i][sender])
-		{
-			continue;
-		}
-
-		if (teamOnly && get_user_team(i) != senderTeam)
+		if (!FluteCanReceiveComms(i, sender, FluteBlock_Chat, teamOnly))
 		{
 			continue;
 		}

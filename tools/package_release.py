@@ -37,6 +37,10 @@ def main() -> None:
     if revoice.exists():
         copy_file(revoice, package_root / "addons/amxmodx/plugins/flutecms_cs16_bridge_revoice.amxx")
 
+    vtc = dist / "flutecms_cs16_bridge_vtc.amxx"
+    if vtc.exists():
+        copy_file(vtc, package_root / "addons/amxmodx/plugins/flutecms_cs16_bridge_vtc.amxx")
+
     copy_file(root / "configs/plugins/FluteCMS/flutecms_cs16_bridge.cfg", package_root / "addons/amxmodx/configs/plugins/FluteCMS/flutecms_cs16_bridge.cfg")
     copy_file(root / "data/lang/flutecms_cs16_bridge.txt", package_root / "addons/amxmodx/data/lang/flutecms_cs16_bridge.txt")
     copy_file(root / "scripting/include/flutecms_cs16_bridge.inc", package_root / "addons/amxmodx/scripting/include/flutecms_cs16_bridge.inc")

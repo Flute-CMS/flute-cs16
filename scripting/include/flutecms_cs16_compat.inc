@@ -32,6 +32,16 @@ stock bool:cs16link_can_voice(index)
 	return flute_can_use_voice(index);
 }
 
+stock bool:cs16link_can_receive_chat(receiver, sender, bool:team_only = false)
+{
+	return flute_can_receive_comms(receiver, sender, FluteBlock_Chat, team_only);
+}
+
+stock bool:cs16link_can_receive_voice(receiver, sender)
+{
+	return flute_can_receive_comms(receiver, sender, FluteBlock_Voice, false);
+}
+
 stock bool:cs16link_is_blocked(index, FluteBlockType:type = FluteBlock_Both)
 {
 	return flute_is_user_blocked(index, type);
@@ -96,4 +106,14 @@ stock bool:cs16link_block_info(index, &block_id, &FluteBlockType:type, &created,
 stock bool:cs16link_reload_user(index)
 {
 	return flute_reload_user(index);
+}
+
+stock FluteBlockType:cs16link_get_personal_mute(receiver, sender)
+{
+	return flute_get_personal_mute(receiver, sender);
+}
+
+stock bool:cs16link_set_personal_mute(receiver, sender, FluteBlockType:type)
+{
+	return flute_set_personal_mute(receiver, sender, type);
 }

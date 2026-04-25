@@ -2,6 +2,7 @@
 #include <amxmisc>
 #include <cstrike>
 #include <engine>
+#include <fakemeta>
 #include <easy_http>
 #include <json>
 
@@ -16,6 +17,7 @@
 #include "flutecms_cs16/access.inc"
 #include "flutecms_cs16/players.inc"
 #include "flutecms_cs16/comms.inc"
+#include "flutecms_cs16/routing.inc"
 #include "flutecms_cs16/chat.inc"
 #include "flutecms_cs16/menu.inc"
 #include "flutecms_cs16/queue.inc"
@@ -31,6 +33,7 @@ public plugin_init()
 	g_forwardAccessLoaded = CreateMultiForward("OnFluteAccessLoaded", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_STRING, FP_STRING);
 	g_forwardBlockAction = CreateMultiForward("OnFluteUserBlockAction", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_CELL);
 	g_forwardCommsChanged = CreateMultiForward("OnFluteCommsChanged", ET_IGNORE, FP_CELL, FP_CELL, FP_CELL, FP_CELL, FP_CELL, FP_CELL, FP_STRING);
+	register_forward(FM_Voice_SetClientListening, "FluteOnVoiceSetClientListening");
 
 	register_concmd("flute_status", "CmdStatus", ADMIN_RCON);
 	register_concmd("flute_sync_access", "CmdSyncAccess", ADMIN_RCON);
@@ -48,6 +51,7 @@ public plugin_init()
 	register_clcmd("say_team", "FluteOnSayTeam");
 	register_clcmd("+teamvoice", "CmdTeamVoiceOn");
 	register_clcmd("-teamvoice", "CmdTeamVoiceOff");
+	register_event("DeathMsg", "FluteOnDeathMsg", "a");
 
 	set_task(1.0, "FluteBoot");
 	set_task(10.0, "FluteCheckExpiredBlocks", FLUTE_TASK_EXPIRE, _, _, "b");

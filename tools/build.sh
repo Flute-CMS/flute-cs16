@@ -5,6 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TOOLS="$ROOT/.tools"
 DIST="$ROOT/dist"
 SKIP_REVOICE="${SKIP_REVOICE:-0}"
+SKIP_VTC="${SKIP_VTC:-0}"
 
 mkdir -p "$TOOLS" "$DIST"
 
@@ -64,6 +65,13 @@ if [[ "$SKIP_REVOICE" != "1" ]]; then
   (
     cd "$ROOT"
     LD_LIBRARY_PATH="$COMPILER_DIR:${LD_LIBRARY_PATH:-}" "$COMPILER" "scripting/flutecms_cs16_bridge.sma" "FLUTE_USE_REAPI_VTC=1" "-odist/flutecms_cs16_bridge_revoice.amxx" "${COMMON_INCLUDES[@]}" "-i$REAPI_DIR/addons/amxmodx/scripting/include"
+  )
+fi
+
+if [[ "$SKIP_VTC" != "1" ]]; then
+  (
+    cd "$ROOT"
+    LD_LIBRARY_PATH="$COMPILER_DIR:${LD_LIBRARY_PATH:-}" "$COMPILER" "scripting/flutecms_cs16_bridge.sma" "FLUTE_USE_VTC_API=1" "-odist/flutecms_cs16_bridge_vtc.amxx" "${COMMON_INCLUDES[@]}"
   )
 fi
 

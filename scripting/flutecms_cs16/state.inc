@@ -31,8 +31,9 @@ new g_blockAdminLevel[FLUTE_MAX_PLAYERS + 1];
 new g_blockAdminNick[FLUTE_MAX_PLAYERS + 1][32];
 new g_blockReason[FLUTE_MAX_PLAYERS + 1][FLUTE_MAX_REASON];
 
-new bool:g_personalMute[FLUTE_MAX_PLAYERS + 1][FLUTE_MAX_PLAYERS + 1];
+new g_personalMuteType[FLUTE_MAX_PLAYERS + 1][FLUTE_MAX_PLAYERS + 1];
 new bool:g_teamVoice[FLUTE_MAX_PLAYERS + 1];
+new g_deadAt[FLUTE_MAX_PLAYERS + 1];
 new Float:g_voiceWindowStarted[FLUTE_MAX_PLAYERS + 1];
 new g_voiceStartCount[FLUTE_MAX_PLAYERS + 1];
 new g_sorryNextAt[FLUTE_MAX_PLAYERS + 1];

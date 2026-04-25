@@ -423,13 +423,14 @@ stock FluteClearPlayerState(index)
 	g_blockAdminNick[index][0] = 0;
 	g_blockReason[index][0] = 0;
 	g_teamVoice[index] = false;
+	g_deadAt[index] = 0;
 	g_voiceWindowStarted[index] = 0.0;
 	g_voiceStartCount[index] = 0;
 	g_sorryNextAt[index] = 0;
 
 	for (new i = 1; i <= FLUTE_MAX_PLAYERS; i++)
 	{
-		g_personalMute[index][i] = false;
-		g_personalMute[i][index] = false;
+		g_personalMuteType[index][i] = FluteBlock_None;
+		g_personalMuteType[i][index] = FluteBlock_None;
 	}
 }

@@ -40,3 +40,4 @@ jobs:
             dist/flutecms_cs16_bridge.amxx
             dist/flutecms_cs16_bridge_engine.amxx
             dist/flutecms_cs16_bridge_revoice.amxx
+            dist/flutecms_cs16_bridge_vtc.amxx

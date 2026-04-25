@@ -14,6 +14,7 @@
 flute_is_ready()
 flute_can_send_chat(id)
 flute_can_use_voice(id)
+flute_can_receive_comms(receiver, sender, FluteBlock_Chat, false)
 flute_is_chat_blocked(id)
 flute_is_voice_blocked(id)
 flute_is_user_blocked(id, FluteBlock_Both)
@@ -89,6 +90,8 @@ if (flute_get_user_block_info(id, blockId, type, created, expired, length, admin
 cs16link_ready()
 cs16link_can_chat(id)
 cs16link_can_voice(id)
+cs16link_can_receive_chat(receiver, sender, false)
+cs16link_can_receive_voice(receiver, sender)
 cs16link_is_blocked(id, FLUTE_COMM_BOTH)
 cs16link_block(id, admin, 600, FLUTE_COMM_BOTH, "Spam")
 cs16link_block_ex(id, admin, 600, FLUTE_COMM_BOTH, "Spam", true)
@@ -101,6 +104,8 @@ cs16link_block_expire(id)
 cs16link_block_reason(id, reason, charsmax(reason))
 cs16link_block_admin(id, admin, charsmax(admin))
 cs16link_block_info(id, blockId, type, created, expired, length, admin, charsmax(admin), reason, charsmax(reason))
+cs16link_get_personal_mute(receiver, sender)
+cs16link_set_personal_mute(receiver, sender, FLUTE_COMM_VOICE)
 ```
 
 ## Forwards

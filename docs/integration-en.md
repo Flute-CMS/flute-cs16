@@ -9,7 +9,8 @@ This document describes AMXX plugin installation, the Flute CMS API contract, an
 - Loads player access by `SteamID/IP/name`.
 - Supports `STEAM_`, `VALVE_`, `LAN`, and `PENDING` auth ids.
 - Creates, updates, and deletes chat/voice blocks.
-- Blocks chat, voice, personal mute, and voice spam.
+- Blocks chat, voice, typed personal mute, and voice spam.
+- Mirrors `sv_alltalk` 0..5 routing for chat and voice.
 - Provides `/gag`, `amx_gagmenu`, `/mute`, `/sorry`.
 - Processes the Flute CMS command queue.
 - Sends audit events to `/events`.
@@ -51,11 +52,19 @@ amxxpc flutecms_cs16_bridge.sma FLUTE_USE_REAPI_VTC=1 -iinclude -i/path/to/reapi
 
 ```text
 addons/amxmodx/plugins/flutecms_cs16_bridge.amxx
+addons/amxmodx/plugins/flutecms_cs16_bridge_revoice.amxx
+addons/amxmodx/plugins/flutecms_cs16_bridge_vtc.amxx
 addons/amxmodx/configs/plugins/FluteCMS/flutecms_cs16_bridge.cfg
 addons/amxmodx/data/lang/flutecms_cs16_bridge.txt
 addons/amxmodx/scripting/include/flutecms_cs16_bridge.inc
 addons/amxmodx/scripting/include/flutecms_cs16_compat.inc
 ```
+
+Copy all plugin binaries or only the one you need, but enable exactly one variant in `plugins.ini`:
+
+- `flutecms_cs16_bridge.amxx` - default engine voice.
+- `flutecms_cs16_bridge_revoice.amxx` - Revoice/ReAPI.
+- `flutecms_cs16_bridge_vtc.amxx` - VoiceTranscoder/VTC_Api.
 
 3. Add the plugin to `addons/amxmodx/configs/plugins.ini`:
 
@@ -141,6 +150,8 @@ Use `flutecms_cs16_bridge.inc` for new AMXX integrations. Use `flutecms_cs16_com
 Integration points:
 
 - `flute_can_send_chat(id)` and `flute_can_use_voice(id)` for custom chat and voice helpers.
+- `flute_can_receive_comms(receiver, sender, type, team_only)` for plugins that implement their own chat or voice routing.
+- `flute_get_personal_mute(...)` and `flute_set_personal_mute(...)` for custom mute menus.
 - `flute_block_user_ex(...)` and `flute_unblock_user_ex(...)` for vote gag/mute and admin menus; they return `FluteResult` instead of plain `true/false`.
 - `flute_get_user_block_info(...)` for menus, HUD, and logs.
 - `OnFluteCommsChanged(...)` for cache sync when a block is created, removed, or expired.
