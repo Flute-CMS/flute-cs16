@@ -184,15 +184,15 @@ public HandleGagActionMenu(id, menu, item)
 		}
 		else if (equal(action, "type"))
 		{
-			FluteUpdateBlock(target, id, g_blockLength[target], str_to_num(value), g_blockReason[target], true);
+			FluteSetBlock(target, id, g_blockLength[target], str_to_num(value), g_blockReason[target], true);
 		}
 		else if (equal(action, "time"))
 		{
-			FluteUpdateBlock(target, id, FluteParseDurationToken(value), g_blockType[target], g_blockReason[target], true);
+			FluteApplyBlock(target, id, FluteParseDurationToken(value), g_blockType[target], g_blockReason[target], true);
 		}
 		else if (equal(action, "reason"))
 		{
-			FluteUpdateBlock(target, id, g_blockLength[target], g_blockType[target], value, true);
+			FluteApplyBlock(target, id, g_blockLength[target], g_blockType[target], value, true);
 		}
 		return PLUGIN_HANDLED;
 	}

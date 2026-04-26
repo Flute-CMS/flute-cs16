@@ -16,155 +16,6 @@ stock FluteBlockTypeFromString(const type[])
 	return _:FluteBlock_Both;
 }
 
-stock FluteNormalizeBlockType(type)
-{
-	return type & FluteBlock_Both;
-}
-
-stock bool:FluteExpiresNotBefore(existingExpired, nextExpired)
-{
-	if (existingExpired == 0)
-	{
-		return true;
-	}
-	if (nextExpired == 0)
-	{
-		return false;
-	}
-	return existingExpired >= nextExpired;
-}
-
-stock FluteBuildPlayerUserData(index, const authid[], data[], maxlen)
-{
-	formatex(data, maxlen, "%d|%s", index, authid);
-}
-
-stock FluteParsePlayerUserData(const data[], &index, authid[], maxlen)
-{
-	new indexText[8];
-	copyc(indexText, charsmax(indexText), data, '|');
-	index = str_to_num(indexText);
-	authid[0] = 0;
-
-	new split = contain(data, "|");
-	if (split >= 0)
-	{
-		copy(authid, maxlen, data[split + 1]);
-	}
-}
-
-stock bool:FluteClientMatchesAuth(index, const authid[])
-{
-	if (!authid[0] || !FluteIsValidClient(index))
-	{
-		return false;
-	}
-
-	new current[35];
-	FluteGetAuthId(index, current, charsmax(current));
-	return FluteAuthEquals(current, authid);
-}
-
-stock FluteGetChannelExpired(index, type)
-{
-	new expired = g_blockChannelExpired[index][type];
-	if (expired <= 0 && g_blockExpired[index] > 0 && (g_blockType[index] & type))
-	{
-		expired = g_blockExpired[index];
-		g_blockChannelExpired[index][type] = expired;
-	}
-	return expired;
-}
-
-stock FluteSetChannelExpired(index, type, expired)
-{
-	if (type & FluteBlock_Chat)
-	{
-		g_blockChannelExpired[index][FluteBlock_Chat] = expired;
-	}
-	if (type & FluteBlock_Voice)
-	{
-		g_blockChannelExpired[index][FluteBlock_Voice] = expired;
-	}
-}
-
-stock FluteClearChannelExpired(index, type)
-{
-	if (type & FluteBlock_Chat)
-	{
-		g_blockChannelExpired[index][FluteBlock_Chat] = 0;
-	}
-	if (type & FluteBlock_Voice)
-	{
-		g_blockChannelExpired[index][FluteBlock_Voice] = 0;
-	}
-}
-
-stock FluteRefreshAggregateExpired(index)
-{
-	if (!g_blockType[index])
-	{
-		g_blockExpired[index] = 0;
-		return;
-	}
-
-	new latest, bool:permanent;
-	if (g_blockType[index] & FluteBlock_Chat)
-	{
-		new chatExpired = FluteGetChannelExpired(index, FluteBlock_Chat);
-		if (chatExpired <= 0)
-		{
-			permanent = true;
-		}
-		else if (chatExpired > latest)
-		{
-			latest = chatExpired;
-		}
-	}
-	if (g_blockType[index] & FluteBlock_Voice)
-	{
-		new voiceExpired = FluteGetChannelExpired(index, FluteBlock_Voice);
-		if (voiceExpired <= 0)
-		{
-			permanent = true;
-		}
-		else if (voiceExpired > latest)
-		{
-			latest = voiceExpired;
-		}
-	}
-	g_blockExpired[index] = permanent ? 0 : latest;
-}
-
-stock bool:FluteExpireBlockChannels(index, admin, bool:persist)
-{
-	if (!FluteIsValidClient(index) || !g_blockType[index])
-	{
-		return false;
-	}
-
-	new now = get_systime();
-	new expiredType;
-	if ((g_blockType[index] & FluteBlock_Chat) && FluteGetChannelExpired(index, FluteBlock_Chat) > 0 && FluteGetChannelExpired(index, FluteBlock_Chat) <= now)
-	{
-		expiredType |= FluteBlock_Chat;
-	}
-	if ((g_blockType[index] & FluteBlock_Voice) && FluteGetChannelExpired(index, FluteBlock_Voice) > 0 && FluteGetChannelExpired(index, FluteBlock_Voice) <= now)
-	{
-		expiredType |= FluteBlock_Voice;
-	}
-
-	if (!expiredType)
-	{
-		return false;
-	}
-	if (FluteNormalizeBlockType(expiredType) == FluteNormalizeBlockType(g_blockType[index]))
-	{
-		return FluteRemoveBlockEx(index, admin, persist, FluteBlockAction_Expired);
-	}
-	return FluteRemoveBlockType(index, admin, expiredType, persist);
-}
-
 stock bool:FluteIsBlocked(index, type)
 {
 	if (!FluteIsValidClient(index) || !g_blockType[index])
@@ -172,9 +23,10 @@ stock bool:FluteIsBlocked(index, type)
 		return false;
 	}
 
-	if (FluteExpireBlockChannels(index, 0, true))
+	if (g_blockExpired[index] > 0 && g_blockExpired[index] <= get_systime())
 	{
-		return (g_blockType[index] & type) != 0;
+		FluteRemoveBlock(index, 0, true);
+		return false;
 	}
 
 	return (g_blockType[index] & type) != 0;
@@ -271,15 +123,20 @@ stock bool:FluteShouldPersistBlock(lengthSeconds)
 
 stock bool:FluteApplyBlock(index, admin, lengthSeconds, type, const reason[], bool:persist)
 {
-	type = FluteNormalizeBlockType(type);
+	return FluteApplyBlockEx(index, admin, lengthSeconds, type, reason, persist, true);
+}
+
+stock bool:FluteSetBlock(index, admin, lengthSeconds, type, const reason[], bool:persist)
+{
+	return FluteApplyBlockEx(index, admin, lengthSeconds, type, reason, persist, false);
+}
+
+stock bool:FluteApplyBlockEx(index, admin, lengthSeconds, type, const reason[], bool:persist, bool:merge)
+{
 	if (!FluteIsValidClient(index) || get_pcvar_num(g_cvar[CVAR_COMMS_ENABLED]) <= 0)
 	{
 		return false;
 	}
-	if (!type)
-	{
-		return false;
-	}
 
 	if (!FluteCanManageBlock(admin, index))
 	{
@@ -290,75 +147,44 @@ stock bool:FluteApplyBlock(index, admin, lengthSeconds, type, const reason[], bo
 		return false;
 	}
 
+	type &= FluteBlock_Both;
+	if (!type)
+	{
+		return FluteRemoveBlock(index, admin, persist);
+	}
+
+	new oldType = g_blockType[index];
+	new newType = merge ? (oldType | type) : type;
+	new action = oldType ? FluteBlockAction_Updated : FluteBlockAction_Created;
 	new now = get_systime();
-	new oldType = FluteNormalizeBlockType(g_blockType[index]);
-	new bool:wasBlocked = bool:oldType;
-	new nextExpired = lengthSeconds > 0 ? now + lengthSeconds : 0;
-	new bool:keepExistingMeta = bool:(wasBlocked && !(oldType & type) && FluteExpiresNotBefore(g_blockExpired[index], nextExpired));
-	g_blockType[index] = oldType | type;
-	FluteSetChannelExpired(index, type, nextExpired);
-	if (!keepExistingMeta)
+	new newExpire = lengthSeconds > 0 ? now + lengthSeconds : 0;
+
+	// If we add chat to an existing voice mute, or voice to an existing chat gag,
+	// do not accidentally shorten the old block. With the current API schema one
+	// comms row has one expire timestamp, so the safest behaviour is to keep the
+	// later expiration while combining the type bitmask.
+	new addedBits = type & (FluteBlock_Both ^ oldType);
+	if (merge && oldType && addedBits)
+	{
+		if (g_blockExpired[index] == 0 || newExpire == 0)
+		{
+			newExpire = 0;
+			lengthSeconds = 0;
+		}
+		else if (g_blockExpired[index] > newExpire)
+		{
+			newExpire = g_blockExpired[index];
+			lengthSeconds = newExpire - now;
+		}
+	}
+
+	g_blockType[index] = newType;
+	if (!g_blockCreated[index])
 	{
 		g_blockCreated[index] = now;
-		g_blockLength[index] = lengthSeconds;
-		g_blockExpired[index] = nextExpired;
-		g_blockAdminId[index] = admin > 0 ? g_fluteUserId[admin] : 0;
-		g_blockAdminLevel[index] = admin > 0 ? g_adminLevel[admin] : get_pcvar_num(g_cvar[CVAR_DEFAULT_ADMIN_LEVEL]);
-		copy(g_blockReason[index], charsmax(g_blockReason[]), reason[0] ? reason : FLUTE_DEFAULT_REASON);
-
-		if (admin > 0 && is_user_connected(admin))
-		{
-			get_user_name(admin, g_blockAdminNick[index], charsmax(g_blockAdminNick[]));
-		}
-		else
-		{
-			copy(g_blockAdminNick[index], charsmax(g_blockAdminNick[]), "Console");
-		}
 	}
-	FluteRefreshAggregateExpired(index);
-
-	FluteSetVoiceState(index);
-
-	new ret;
-	ExecuteForward(g_forwardBlockAction, ret, index, admin, type, true);
-	FluteEmitCommsChanged(index, admin, wasBlocked ? FluteBlockAction_Updated : FluteBlockAction_Created, g_blockType[index], g_blockId[index], g_blockExpired[index], g_blockReason[index]);
-
-	if (persist && FluteShouldPersistBlock(lengthSeconds))
-	{
-		FlutePersistBlock(index);
-	}
-
-	return true;
-}
-
-stock bool:FluteUpdateBlock(index, admin, lengthSeconds, type, const reason[], bool:persist)
-{
-	type = FluteNormalizeBlockType(type);
-	if (!FluteIsValidClient(index) || !g_blockType[index] || get_pcvar_num(g_cvar[CVAR_COMMS_ENABLED]) <= 0)
-	{
-		return false;
-	}
-	if (!type)
-	{
-		return FluteRemoveBlockEx(index, admin, persist, FluteBlockAction_Removed);
-	}
-
-	if (!FluteCanManageBlock(admin, index))
-	{
-		if (admin > 0)
-		{
-			FluteChat(admin, "%L", admin, "FLUTE_NO_ACCESS");
-		}
-		return false;
-	}
-
-	new now = get_systime();
-	g_blockType[index] = type;
-	g_blockCreated[index] = now;
 	g_blockLength[index] = lengthSeconds;
-	g_blockExpired[index] = lengthSeconds > 0 ? now + lengthSeconds : 0;
-	FluteClearChannelExpired(index, FluteBlock_Both);
-	FluteSetChannelExpired(index, type, g_blockExpired[index]);
+	g_blockExpired[index] = newExpire;
 	g_blockAdminId[index] = admin > 0 ? g_fluteUserId[admin] : 0;
 	g_blockAdminLevel[index] = admin > 0 ? g_adminLevel[admin] : get_pcvar_num(g_cvar[CVAR_DEFAULT_ADMIN_LEVEL]);
 	copy(g_blockReason[index], charsmax(g_blockReason[]), reason[0] ? reason : FLUTE_DEFAULT_REASON);
@@ -373,49 +199,12 @@ stock bool:FluteUpdateBlock(index, admin, lengthSeconds, type, const reason[], b
 	}
 
 	FluteSetVoiceState(index);
-	FluteEmitCommsChanged(index, admin, FluteBlockAction_Updated, type, g_blockId[index], g_blockExpired[index], g_blockReason[index]);
-
-	if (persist && FluteShouldPersistBlock(lengthSeconds))
-	{
-		FlutePersistBlock(index);
-	}
-
-	return true;
-}
-
-stock bool:FluteRemoveBlockType(index, admin, type, bool:persist)
-{
-	type = FluteNormalizeBlockType(type);
-	if (!FluteIsValidClient(index) || !g_blockType[index] || !(g_blockType[index] & type))
-	{
-		return false;
-	}
-
-	if (!FluteCanManageBlock(admin, index))
-	{
-		if (admin > 0)
-		{
-			FluteChat(admin, "%L", admin, "FLUTE_NO_ACCESS");
-		}
-		return false;
-	}
-
-	new remainingType = FluteNormalizeBlockType(g_blockType[index] & ~type);
-	if (!remainingType)
-	{
-		return FluteRemoveBlockEx(index, admin, persist, FluteBlockAction_Removed);
-	}
-
-	g_blockType[index] = remainingType;
-	FluteClearChannelExpired(index, type);
-	FluteRefreshAggregateExpired(index);
-	FluteSetVoiceState(index);
 
 	new ret;
-	ExecuteForward(g_forwardBlockAction, ret, index, admin, type, false);
-	FluteEmitCommsChanged(index, admin, FluteBlockAction_Updated, remainingType, g_blockId[index], g_blockExpired[index], g_blockReason[index]);
+	ExecuteForward(g_forwardBlockAction, ret, index, admin, newType, true);
+	FluteEmitCommsChanged(index, admin, action, newType, g_blockId[index], g_blockExpired[index], g_blockReason[index]);
 
-	if (persist && FluteShouldPersistBlock(g_blockLength[index]))
+	if (persist && FluteShouldPersistBlock(lengthSeconds))
 	{
 		FlutePersistBlock(index);
 	}
@@ -428,7 +217,17 @@ stock bool:FluteRemoveBlock(index, admin, bool:persist)
 	return FluteRemoveBlockEx(index, admin, persist, FluteBlockAction_Removed);
 }
 
+stock bool:FluteRemoveBlockType(index, admin, removeType, bool:persist)
+{
+	return FluteRemoveBlockTypeEx(index, admin, removeType, persist, FluteBlockAction_Removed);
+}
+
 stock bool:FluteRemoveBlockEx(index, admin, bool:persist, action)
+{
+	return FluteRemoveBlockTypeEx(index, admin, FluteBlock_Both, persist, action);
+}
+
+stock bool:FluteRemoveBlockTypeEx(index, admin, removeType, bool:persist, action)
 {
 	if (!FluteIsValidClient(index))
 	{
@@ -436,6 +235,12 @@ stock bool:FluteRemoveBlockEx(index, admin, bool:persist, action)
 	}
 
 	if (!g_blockType[index])
+	{
+		return false;
+	}
+
+	removeType &= FluteBlock_Both;
+	if (!removeType || !(g_blockType[index] & removeType))
 	{
 		return false;
 	}
@@ -450,13 +255,33 @@ stock bool:FluteRemoveBlockEx(index, admin, bool:persist, action)
 	}
 
 	new oldType = g_blockType[index];
+	new newType = oldType & (FluteBlock_Both ^ removeType);
 	new blockId = g_blockId[index];
 	new oldExpire = g_blockExpired[index];
 	new oldReason[FLUTE_MAX_REASON];
 	copy(oldReason, charsmax(oldReason), g_blockReason[index]);
+
+	// Partial unblock: keep the comms row and patch it with the remaining type.
+	// Example: both -> unmute = chat only, both -> ungag = voice only.
+	if (newType)
+	{
+		g_blockType[index] = newType;
+		FluteSetVoiceState(index);
+
+		new retPartial;
+		ExecuteForward(g_forwardBlockAction, retPartial, index, admin, newType, true);
+		FluteEmitCommsChanged(index, admin, FluteBlockAction_Updated, newType, blockId, g_blockExpired[index], g_blockReason[index]);
+
+		if (persist && blockId > 0)
+		{
+			FlutePersistBlock(index);
+		}
+
+		return true;
+	}
+
 	g_blockId[index] = 0;
 	g_blockType[index] = 0;
-	FluteClearChannelExpired(index, FluteBlock_Both);
 	g_blockCreated[index] = 0;
 	g_blockExpired[index] = 0;
 	g_blockLength[index] = 0;
@@ -481,7 +306,7 @@ stock bool:FluteRemoveBlockEx(index, admin, bool:persist, action)
 
 stock FlutePersistBlock(index)
 {
-	new name[32], authid[35], ip[64], eName[96], eReason[160], eAdmin[64], body[1024], endpoint[96], method[8], data[48];
+	new name[32], authid[35], ip[64], eName[96], eReason[160], eAdmin[64], body[1024], endpoint[96], method[8];
 	get_user_name(index, name, charsmax(name));
 	FluteGetAuthId(index, authid, charsmax(authid));
 	get_user_ip(index, ip, charsmax(ip), 1);
@@ -505,8 +330,7 @@ stock FlutePersistBlock(index)
 		copy(method, charsmax(method), "POST");
 	}
 
-	FluteBuildPlayerUserData(index, authid, data, charsmax(data));
-	FluteApiRequest(method, endpoint, "FluteOnPersistBlock", body, data);
+	FluteApiRequest(method, endpoint, "FluteOnPersistBlock", body);
 }
 
 public FluteOnPersistBlock(EzHttpRequest:request_id)
@@ -516,9 +340,7 @@ public FluteOnPersistBlock(EzHttpRequest:request_id)
 		return PLUGIN_HANDLED;
 	}
 
-	new body[1024], authid[35], data[48], requestAuth[35], requestIndex;
-	ezhttp_get_user_data(request_id, data);
-	FluteParsePlayerUserData(data, requestIndex, requestAuth, charsmax(requestAuth));
+	new body[1024], authid[35];
 	ezhttp_get_data(request_id, body, charsmax(body));
 	new JSON:root = json_parse(body);
 	if (root == Invalid_JSON)
@@ -527,23 +349,10 @@ public FluteOnPersistBlock(EzHttpRequest:request_id)
 	}
 
 	json_object_get_string(root, "authid", authid, charsmax(authid));
-	if (!authid[0])
-	{
-		copy(authid, charsmax(authid), requestAuth);
-	}
-
 	new target = FluteFindPlayer(authid);
-	if (!target && requestIndex > 0 && FluteClientMatchesAuth(requestIndex, authid))
-	{
-		target = requestIndex;
-	}
 	if (target)
 	{
-		new blockId = json_object_get_number(root, "id");
-		if (blockId > 0)
-		{
-			g_blockId[target] = blockId;
-		}
+		g_blockId[target] = json_object_get_number(root, "id");
 		new expired = json_object_get_number(root, "expired");
 		if (expired > 0)
 		{
@@ -586,14 +395,13 @@ stock FluteRequestActiveBlock(index)
 		return;
 	}
 
-	new authid[35], ip[64], endpoint[256], qAuth[96], qIp[96], data[48];
+	new authid[35], ip[64], endpoint[256], qAuth[96], qIp[96];
 	FluteGetAuthId(index, authid, charsmax(authid));
 	get_user_ip(index, ip, charsmax(ip), 1);
 	FluteUrlEncode(authid, qAuth, charsmax(qAuth));
 	FluteUrlEncode(ip, qIp, charsmax(qIp));
-	FluteBuildPlayerUserData(index, authid, data, charsmax(data));
 	formatex(endpoint, charsmax(endpoint), "/comms/active?server_id=%d&steamid=%s&ip=%s", g_serverId, qAuth, qIp);
-	FluteApiRequest("GET", endpoint, "FluteOnActiveBlock", "", data);
+	FluteApiRequest("GET", endpoint, "FluteOnActiveBlock");
 }
 
 public FluteOnActiveBlock(EzHttpRequest:request_id)
@@ -603,9 +411,7 @@ public FluteOnActiveBlock(EzHttpRequest:request_id)
 		return PLUGIN_HANDLED;
 	}
 
-	new body[2048], authid[35], data[48], requestAuth[35], requestIndex;
-	ezhttp_get_user_data(request_id, data);
-	FluteParsePlayerUserData(data, requestIndex, requestAuth, charsmax(requestAuth));
+	new body[2048], authid[35];
 	ezhttp_get_data(request_id, body, charsmax(body));
 
 	new JSON:root = json_parse(body);
@@ -614,28 +420,16 @@ public FluteOnActiveBlock(EzHttpRequest:request_id)
 		return PLUGIN_HANDLED;
 	}
 
-	json_object_get_string(root, "authid", authid, charsmax(authid));
-	if (!authid[0])
-	{
-		copy(authid, charsmax(authid), requestAuth);
-	}
-	new target = FluteFindPlayer(authid);
-	if (!target && requestIndex > 0 && FluteClientMatchesAuth(requestIndex, authid))
-	{
-		target = requestIndex;
-	}
-	if (!target)
+	if (!json_object_get_bool(root, "active"))
 	{
 		json_free(root);
 		return PLUGIN_HANDLED;
 	}
 
-	if (!json_object_get_bool(root, "active"))
+	json_object_get_string(root, "authid", authid, charsmax(authid));
+	new target = FluteFindPlayer(authid);
+	if (!target)
 	{
-		if (g_blockId[target] > 0)
-		{
-			FluteRemoveBlockEx(target, 0, false, FluteBlockAction_Removed);
-		}
 		json_free(root);
 		return PLUGIN_HANDLED;
 	}
@@ -643,20 +437,10 @@ public FluteOnActiveBlock(EzHttpRequest:request_id)
 	new JSON:block = json_object_get_value(root, "block");
 	if (block != Invalid_JSON)
 	{
-		new blockType = FluteNormalizeBlockType(json_object_get_number(block, "type"));
-		if (!blockType)
-		{
-			json_free(block);
-			json_free(root);
-			return PLUGIN_HANDLED;
-		}
-
 		g_blockId[target] = json_object_get_number(block, "id");
-		g_blockType[target] = blockType;
+		g_blockType[target] = json_object_get_number(block, "type");
 		g_blockCreated[target] = json_object_get_number(block, "created");
 		g_blockExpired[target] = json_object_get_number(block, "expired");
-		FluteClearChannelExpired(target, FluteBlock_Both);
-		FluteSetChannelExpired(target, blockType, g_blockExpired[target]);
 		g_blockLength[target] = json_object_get_number(block, "length");
 		g_blockAdminId[target] = json_object_get_number(block, "admin_id");
 		g_blockAdminLevel[target] = json_object_get_number(block, "admin_level");
@@ -730,7 +514,7 @@ public CmdUngag(id, level, cid)
 
 	if (!FluteRemoveBlockType(target, id, FluteBlock_Chat, true))
 	{
-		console_print(id, "%L", id, "FLUTE_NOT_BLOCKED_TYPE");
+		console_print(id, "%L", id, "FLUTE_NOT_BLOCKED");
 	}
 
 	return PLUGIN_HANDLED;
@@ -794,7 +578,7 @@ public CmdUnmute(id, level, cid)
 
 	if (!FluteRemoveBlockType(target, id, FluteBlock_Voice, true))
 	{
-		console_print(id, "%L", id, "FLUTE_NOT_BLOCKED_TYPE");
+		console_print(id, "%L", id, "FLUTE_NOT_BLOCKED");
 	}
 
 	return PLUGIN_HANDLED;
@@ -802,11 +586,12 @@ public CmdUnmute(id, level, cid)
 
 public FluteCheckExpiredBlocks()
 {
+	new now = get_systime();
 	for (new id = 1; id <= FLUTE_MAX_PLAYERS; id++)
 	{
-		if (FluteIsValidClient(id) && g_blockType[id])
+		if (FluteIsValidClient(id) && g_blockType[id] && g_blockExpired[id] > 0 && g_blockExpired[id] <= now)
 		{
-			FluteExpireBlockChannels(id, 0, false);
+			FluteRemoveBlockEx(id, 0, false, FluteBlockAction_Expired);
 		}
 	}
 }
