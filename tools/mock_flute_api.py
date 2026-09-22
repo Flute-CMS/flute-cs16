@@ -1,32 +1,96 @@
 #!/usr/bin/env python3
+"""Minimal Flute Game Link (protocol v1) site for plugin tests.
+
+Implements /api/v1/link/{sync,commands/ack,events,players,menu,menu/action,accounts/*} with the core
+envelope, Bearer auth and the PROTOCOL.md §1.2 signature check (always verified when the headers are
+present, required with --require-signature). Every request is appended to --log as one JSON line:
+{"method", "path", "signed", "signature_ok", "status", "body"}.
+
+The first sync receives a scripted command batch (see SCRIPT) so a real server exercises dedupe,
+delay, expiry, offline deferral, unknown actions and local comms; acks are logged for assertions.
+"""
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import json
 import threading
+import time
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
+
+OFFLINE = {"type": "steam", "value": "76561197960287930"}  # STEAM_0:0:11101, never online in tests
+
+
+def iso(delta_seconds: int) -> str:
+    return (datetime.now(timezone.utc) + timedelta(seconds=delta_seconds)).isoformat(timespec="seconds")
+
+
+def command(cid: int, kind: str, **extra) -> dict:
+    base = {"id": cid, "claim_token": f"claim-{cid}", "kind": kind, "command": None, "action": None, "args": {},
+            "player": None, "require_online": False, "delay": 0, "expires_at": None, "attempt": 1}
+    base.update(extra)
+    return base
+
+
+def script() -> list[dict]:
+    """Commands of the first sync and the ack each one must produce."""
+    offline = {"identity": OFFLINE, "name": "Offline"}
+    return [
+        command(101, "raw", command="echo flute-raw-ok"),
+        command(102, "action", action="message.broadcast", args={"text": "Flute link test"}),
+        command(103, "action", action="teleport.moon"),
+        command(104, "action", action="comms.gag", args={"reason": "test", "duration": 600}, player=offline),
+        command(105, "raw", command="echo flute-delayed-ok", delay=2),
+        command(106, "raw", command="echo never", expires_at=iso(-60)),
+        command(107, "action", action="message.player", args={"text": "hi"}, player=offline, require_online=True),
+        command(108, "raw", command="exec server.cfg"),
+        command(109, "raw", command="echo a; quit"),
+        command(110, "action", action="ban.apply", args={"reason": "test", "duration": 60}, player=offline),
+    ]
+
+
+EXPECTED_ACKS = {
+    101: ("done", None), 102: ("done", None), 103: ("failed", "unsupported_action"), 104: ("done", None),
+    105: ("done", None), 106: ("failed", "expired"), 107: ("deferred", "player_offline"),
+    108: ("failed", "invalid_args"), 109: ("failed", "invalid_args"), 110: ("done", None),
+}
+
+MENU = {
+    "version": "v1",
+    "root": {"id": "root", "type": "page", "label": "Menu", "label_short": "Menu", "items": [
+        {"id": "core.profile", "type": "page", "label": "Profile", "label_short": "Profile", "items": [
+            {"id": "core.profile.balance", "type": "info", "label": "Balance: 120 RUB", "label_short": "Balance: 120 RUB"},
+        ]},
+        {"id": "shop.vip", "type": "button", "label": "VIP 30 days", "label_short": "VIP 30 days - 49.9 RUB",
+         "action": {"type": "confirm", "text": "Buy VIP for 49.9?"}, "disabled": False},
+        {"id": "core.settings", "type": "page", "label": "Settings", "label_short": "Settings", "items": [
+            {"id": "settings.tag", "type": "toggle", "label": "Show tag", "label_short": "Show tag", "value": True},
+        ]},
+    ]},
+}
 
 
 class State:
-    def __init__(self, log_path: Path, token: str, queue_mode: str) -> None:
+    def __init__(self, log_path: Path, token: str, require_signature: bool) -> None:
         self.log_path = log_path
         self.token = token
-        self.queue_mode = queue_mode
+        self.key = hashlib.sha256(token.encode()).hexdigest()
+        self.require_signature = require_signature
         self.lock = threading.Lock()
-        self.command_sent = False
-        self.comms: dict[int, dict] = {}
-        self.next_comm_id = 55
+        self.syncs = 0
+        self.seen: set[tuple[str, str]] = set()
 
     def write(self, entry: dict) -> None:
-        with self.lock:
-            with self.log_path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
+        with self.lock, self.log_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "FluteMock/1.0"
+    server_version = "FluteMock/2.0"
 
     @property
     def state(self) -> State:
@@ -35,258 +99,121 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args) -> None:
         return
 
-    def _read_json(self) -> dict:
-        length = int(self.headers.get("content-length", "0") or "0")
-        if length <= 0:
-            return {}
-        raw = self.rfile.read(length).decode("utf-8", errors="replace")
-        try:
-            return json.loads(raw)
-        except json.JSONDecodeError:
-            self._json(400, {"ok": False, "error": "invalid_json"})
-            raise
-
-    def _json(self, code: int, payload: dict) -> None:
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self.send_response(code)
-        self.send_header("content-type", "application/json; charset=utf-8")
-        self.send_header("content-length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def _record(self, body: dict | None = None) -> None:
-        parsed = urlparse(self.path)
-        self.state.write(
-            {
-                "method": self.command,
-                "path": parsed.path,
-                "query": parse_qs(parsed.query),
-                "auth": self.headers.get("authorization", ""),
-                "body": body or {},
-            }
-        )
-
-    def _authorized(self) -> bool:
-        expected = f"Bearer {self.state.token}"
-        got = self.headers.get("authorization", "")
-        if got != expected:
-            self._record()
-            self._json(401, {"ok": False, "error": "unauthorized"})
-            return False
-        parsed = urlparse(self.path)
-        path = parsed.path
-        plugin = self.headers.get("x-flute-plugin", "")
-        expected_plugins = {"flutecms-cs16-bridge"}
-        if path.startswith("/api/cs16/clans/"):
-            expected_plugins = {"flutecms-cs16-clans"}
-        elif path == "/api/cs16/server":
-            expected_plugins = {"flutecms-cs16-bridge", "flutecms-cs16-clans"}
-        if plugin not in expected_plugins:
-            self._record()
-            self._json(400, {"ok": False, "error": "bad_plugin_header"})
-            return False
-        return True
-
     def do_GET(self) -> None:
-        parsed = urlparse(self.path)
-        path = parsed.path
-
-        if path == "/healthz":
-            self._record()
-            self._json(200, {"ok": True})
-            return
-
-        if not path.startswith("/api/cs16/") or not self._authorized():
-            if not path.startswith("/api/cs16/"):
-                self._record()
-                self._json(404, {"ok": False, "error": "not_found"})
-            return
-
-        self._record()
-
-        if path == "/api/cs16/server":
-            self._json(200, {"id": 1, "name": "Mock CS 1.6"})
-            return
-
-        if path == "/api/cs16/commands/queue":
-            q = parse_qs(parsed.query)
-            server_id = q.get("server_id", [""])[0]
-            data = []
-            if server_id == "1" and self.state.queue_mode != "empty" and not self.state.command_sent:
-                self.state.command_sent = True
-                if self.state.queue_mode == "raw":
-                    data.append({"id": 1001, "commands": ["status", "quit"]})
-                else:
-                    data.append(
-                        {
-                            "id": 1001,
-                            "name": "gag",
-                            "args": {
-                                "target": "STEAM_0:1:404",
-                                "length": 300,
-                                "type": "both",
-                                "reason": "integration validation",
-                            },
-                        }
-                    )
-            self._json(200, {"data": data})
-            return
-
-        if path == "/api/cs16/players/access":
-            q = parse_qs(parsed.query)
-            steamid = q.get("steamid", ["STEAM_0:1:1"])[0]
-            self._json(
-                200,
-                {
-                    "steamid": steamid,
-                    "user_id": 15,
-                    "admin_level": 80,
-                    "flags": "bcdefij",
-                    "services": ["_vip", "_admin"],
-                    "services_csv": "_vip,_admin",
-                    "expires_at": 1770000000,
-                },
-            )
-            return
-
-        if path == "/api/cs16/comms/active":
-            q = parse_qs(parsed.query)
-            steamid = q.get("steamid", ["STEAM_0:1:1"])[0]
-            self._json(200, {"authid": steamid, "active": False})
-            return
-
-        if path == "/api/cs16/clans/player":
-            q = parse_qs(parsed.query)
-            steamid = q.get("steamid", ["STEAM_0:1:1"])[0]
-            self._json(200, {
-                "steamid": steamid,
-                "user_id": 15,
-                "clan": {
-                    "id": 7,
-                    "name": "Validation Clan",
-                    "tag": "VAL",
-                    "role": "leader",
-                    "tag_enabled": True,
-                    "credits": 100,
-                    "treasury": 500,
-                    "health_bonus": 15,
-                    "armor_bonus": 25,
-                    "damage_bonus_percent": 5,
-                    "speed_bonus_percent": 5,
-                    "gravity_percent": 90,
-                    "silent_steps": True,
-                    "permissions": ["leader", "invite", "accept", "kick", "role"],
-                },
-            })
-            return
-
-        if path == "/api/cs16/clans/top":
-            self._json(200, {"data": [
-                {"id": 7, "rank": 1, "name": "Validation Clan", "tag": "VAL", "rating": 100, "members": 5},
-                {"id": 8, "rank": 2, "name": "Second Clan", "tag": "SEC", "rating": 50, "members": 3},
-            ]})
-            return
-
-        if path.startswith("/api/cs16/clans/") and path.endswith("/members"):
-            self._json(200, {"data": [
-                {"steamid": "STEAM_0:1:123", "name": "Tester", "role": "leader", "damage": 1200, "online": True},
-                {"steamid": "STEAM_0:1:124", "name": "Member", "role": "member", "damage": 300, "online": False},
-            ]})
-            return
-
-        self._json(404, {"ok": False, "error": "not_found"})
+        self._handle("GET")
 
     def do_POST(self) -> None:
-        self._handle_body_method("POST")
+        self._handle("POST")
 
-    def do_PATCH(self) -> None:
-        self._handle_body_method("PATCH")
+    def _send(self, status: int, data, code: str | None = None, headers: dict | None = None) -> int:
+        payload = {"data": data if code is None else None, "meta": {},
+                   "errors": [] if code is None else [{"code": code, "message": code}]}
+        raw = json.dumps(payload, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(raw)
+        return status
 
-    def do_DELETE(self) -> None:
-        self._handle_body_method("DELETE")
+    def _signature(self, raw: bytes) -> tuple[bool, bool | None]:
+        ts = self.headers.get("X-Flute-Timestamp")
+        sig = self.headers.get("X-Flute-Signature")
+        if not ts and not sig:
+            return False, None
+        body_hash = hashlib.sha256(raw).hexdigest()
+        message = f"{ts}\n{self.command.upper()}\n{self.path}\n{body_hash}"
+        expected = "sha256=" + hmac.new(self.state.key.encode(), message.encode(), hashlib.sha256).hexdigest()
+        ok = bool(sig) and hmac.compare_digest(expected, sig.lower())
+        try:
+            skew_ok = abs(int(ts) - time.time() * 1000) <= 60_000
+        except (TypeError, ValueError):
+            skew_ok = False
+        replay = (ts, sig) in self.state.seen
+        self.state.seen.add((ts, sig))
+        return True, ok and skew_ok and not replay
 
-    def _handle_body_method(self, method: str) -> None:
-        parsed = urlparse(self.path)
-        path = parsed.path
-        if not path.startswith("/api/cs16/") or not self._authorized():
-            if not path.startswith("/api/cs16/"):
-                self._record()
-                self._json(404, {"ok": False, "error": "not_found"})
+    def _handle(self, method: str) -> None:
+        url = urlparse(self.path)
+        if url.path == "/healthz":
+            self._send(200, {"ok": True})
             return
 
-        body = self._read_json()
-        self._record(body)
+        raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        body = None
+        if raw:
+            try:
+                body = json.loads(raw)
+            except json.JSONDecodeError:
+                body = {"_invalid_json": raw.decode(errors="replace")}
+        signed, sig_ok = self._signature(raw)
+        status = self._route(method, url, body, signed, sig_ok)
+        self.state.write({"method": method, "path": self.path, "signed": signed, "signature_ok": sig_ok,
+                          "status": status, "body": body})
 
-        if method == "POST" and path == "/api/cs16/server/heartbeat":
-            self._json(200, {"ok": True})
-            return
+    def _route(self, method: str, url, body, signed: bool, sig_ok) -> int:
+        if self.headers.get("Authorization") != f"Bearer {self.state.token}":
+            return self._send(401, None, "unauthorized")
+        if (signed and not sig_ok) or (self.state.require_signature and not signed):
+            return self._send(401, None, "invalid_signature")
+        if isinstance(body, dict) and "_invalid_json" in body:
+            return self._send(400, None, "bad_request")
 
-        if method == "POST" and path.startswith("/api/cs16/commands/") and path.endswith("/complete"):
-            self._json(200, {"ok": True})
-            return
-
-        if method == "POST" and path == "/api/cs16/comms":
-            comm_id = self.state.next_comm_id
-            self.state.next_comm_id += 1
-            self.state.comms[comm_id] = body
-            self._json(200, {"id": comm_id, "authid": body.get("authid", ""), "expired": 1710003600})
-            return
-
-        if method == "PATCH" and path.startswith("/api/cs16/comms/"):
-            comm_id = int(path.rsplit("/", 1)[-1])
-            self.state.comms[comm_id] = body
-            self._json(200, {"id": comm_id, "authid": body.get("authid", ""), "expired": 1710003600})
-            return
-
-        if method == "DELETE" and path.startswith("/api/cs16/comms/"):
-            comm_id = int(path.rsplit("/", 1)[-1])
-            self.state.comms.pop(comm_id, None)
-            self._json(200, {"ok": True})
-            return
-
-        if method == "POST" and path == "/api/cs16/events":
-            self._json(200, {"ok": True})
-            return
-
-        if method == "POST" and path in {
-            "/api/cs16/clans/chat",
-            "/api/cs16/clans/create",
-            "/api/cs16/clans/invites",
-            "/api/cs16/clans/requests",
-            "/api/cs16/clans/requests/accept",
-            "/api/cs16/clans/requests/reject",
-            "/api/cs16/clans/members/kick",
-            "/api/cs16/clans/members/role",
-            "/api/cs16/clans/tag",
-            "/api/cs16/clans/shop/purchase",
-            "/api/cs16/clans/settings",
-            "/api/cs16/clans/treasury/deposit",
-            "/api/cs16/clans/treasury/withdraw",
-            "/api/cs16/clans/credits/transfer",
-            "/api/cs16/clans/leave",
-            "/api/cs16/clans/activity",
-        }:
-            self._json(200, {"ok": True})
-            return
-
-        self._json(404, {"ok": False, "error": "not_found"})
+        path = url.path.removeprefix("/api/v1/link")
+        if method == "POST" and path == "/sync":
+            with self.state.lock:
+                self.state.syncs += 1
+                n = self.state.syncs
+            commands = script() if n == 1 else []
+            if n == 2:
+                commands = [command(101, "raw", command="echo flute-raw-duplicate", claim_token="claim-101b")]
+            return self._send(200, {"server_id": 7, "server_time": iso(0), "next_sync": 3, "maintenance": False,
+                                    "commands": commands, "data": {}, "menu_version": "v1"})
+        if method == "POST" and path == "/commands/ack":
+            acks = (body or {}).get("acks", [])
+            return self._send(200, {"results": [{"id": a.get("id"), "status": a.get("status")} for a in acks]})
+        if method == "POST" and path == "/events":
+            return self._send(200, {"accepted": len((body or {}).get("events", []))})
+        if method == "GET" and path.startswith("/players/"):
+            ident = unquote(path.removeprefix("/players/"))
+            return self._send(200, {"identity": {"type": "steam", "value": ident.split(":", 1)[-1]}, "linked": True,
+                                    "user_id": 5, "name": "Tester", "roles": [{"id": 2, "name": "VIP", "priority": 10}],
+                                    "balance": 120.5, "currency": "RUB", "banned": False})
+        if method == "GET" and path == "/menu":
+            if "identity" not in parse_qs(url.query):
+                return self._send(400, None, "bad_request")
+            return self._send(200, MENU)
+        if method == "POST" and path == "/menu/action":
+            payload = (body or {}).get("payload", {})
+            if (body or {}).get("item_id") == "shop.vip" and not payload.get("confirmed"):
+                return self._send(200, {"result": "confirm", "confirm": {"text": "Buy VIP for 49.9?"}})
+            return self._send(200, {"result": "ok", "message": "Purchased!", "notify": {"title": "Shop", "text": "VIP 30 days"},
+                                    "refresh": True, "open_url": None, "confirm": None})
+        if method == "POST" and path == "/accounts/link":
+            if str((body or {}).get("code", "")).upper() != "K7Q2M9XP":
+                return self._send(422, None, "link_code_invalid")
+            return self._send(200, {"user_id": 5, "name": "Tester", "linked": True, "profile_url": "http://example/u/5"})
+        if method == "POST" and path == "/accounts/login-url":
+            return self._send(200, {"url": "http://example/link/login/abc", "expires_at": iso(600)})
+        return self._send(404, None, "not_found")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=18080)
-    parser.add_argument("--log", required=True)
-    parser.add_argument("--token", default="validation-token")
-    parser.add_argument("--queue-mode", choices=["empty", "structured", "raw"], default="structured")
+    parser.add_argument("--log", default=".validation/flute-api-requests.jsonl")
+    parser.add_argument("--token", default="flute_srv_" + "ab" * 24)
+    parser.add_argument("--require-signature", action="store_true")
     args = parser.parse_args()
 
     log_path = Path(args.log)
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_path.write_text("", encoding="utf-8")
-
-    server = ThreadingHTTPServer((args.host, args.port), Handler)
-    server.state = State(log_path, args.token, args.queue_mode)  # type: ignore[attr-defined]
+    server = ThreadingHTTPServer(("0.0.0.0", args.port), Handler)
+    server.state = State(log_path, args.token, args.require_signature)  # type: ignore[attr-defined]
+    print(f"Flute Game Link mock on :{args.port}, log {log_path}", flush=True)
     server.serve_forever()
 
 

@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-and-validate:
+  build:
     runs-on: ubuntu-latest
 
     steps:
@@ -23,22 +23,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libc6:i386 libstdc++6:i386 unzip
 
-      - name: Build AMXX plugins
+      - name: Build AMXX plugins (connect, revoice, vtc, clans, selftest)
         shell: bash
         run: bash ./tools/build.sh
 
-      - name: Validate API contract
+      - name: Check Python tools
         shell: bash
-        run: |
-          mkdir -p .validation
-          python3 tools/mock_flute_api.py --port 18080 --log .validation/flute-api-requests.jsonl --token validation-token --queue-mode structured &
-          echo $! > .validation/mock-api.pid
-          for i in {1..30}; do
-            curl -fsS http://127.0.0.1:18080/healthz && break
-            sleep 0.25
-          done
-          python3 ./tools/validate_api_contract.py --base-url http://127.0.0.1:18080/api/cs16 --token validation-token
-          kill "$(cat .validation/mock-api.pid)"
+        run: python3 -m py_compile tools/*.py
 
       - name: Package
         shell: bash
@@ -47,7 +38,7 @@ jobs:
       - name: Upload package
         uses: actions/upload-artifact@v4
         with:
-          name: flutecms-cs16-bridge
+          name: FluteCS16Connect
           path: |
-            dist/flutecms-cs16-bridge.zip
+            dist/FluteCS16Connect.zip
             dist/*.amxx

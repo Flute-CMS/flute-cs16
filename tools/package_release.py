@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Packs dist/*.amxx plus configs, lang files and includes into dist/FluteCS16Connect.zip (server layout)."""
 from __future__ import annotations
 
 import argparse
@@ -15,55 +16,44 @@ def copy_file(src: Path, dst: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--build-dir", default="dist")
-    parser.add_argument("--name", default="flutecms-cs16-bridge.zip")
+    parser.add_argument("--name", default="FluteCS16Connect.zip")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parents[1]
     dist = root / args.build_dir
     package_root = dist / "package"
     archive = dist / args.name
+    amxx = package_root / "addons/amxmodx"
 
-    main_plugin = dist / "flutecms_cs16_bridge.amxx"
-    if not main_plugin.exists():
+    if not (dist / "flute_cs16_connect.amxx").exists():
         raise SystemExit("Build artifact not found. Run tools/build.sh first.")
 
     if package_root.exists():
         shutil.rmtree(package_root)
     package_root.mkdir(parents=True)
 
-    copy_file(main_plugin, package_root / "addons/amxmodx/plugins/flutecms_cs16_bridge.amxx")
+    # Only one of the three flute_cs16_connect*.amxx may be enabled in plugins.ini (see README).
+    for name in ("flute_cs16_connect.amxx", "flute_cs16_connect_revoice.amxx", "flute_cs16_connect_vtc.amxx",
+                 "flutecms_cs16_clans.amxx", "flute_cs16_selftest.amxx"):
+        if (dist / name).exists():
+            copy_file(dist / name, amxx / "plugins" / name)
 
-    clans = dist / "flutecms_cs16_clans.amxx"
-    if clans.exists():
-        copy_file(clans, package_root / "addons/amxmodx/plugins/flutecms_cs16_clans.amxx")
-
-    revoice = dist / "flutecms_cs16_bridge_revoice.amxx"
-    if revoice.exists():
-        copy_file(revoice, package_root / "addons/amxmodx/plugins/flutecms_cs16_bridge_revoice.amxx")
-
-    vtc = dist / "flutecms_cs16_bridge_vtc.amxx"
-    if vtc.exists():
-        copy_file(vtc, package_root / "addons/amxmodx/plugins/flutecms_cs16_bridge_vtc.amxx")
-
-    copy_file(root / "configs/plugins/FluteCMS/flutecms_cs16_bridge.cfg", package_root / "addons/amxmodx/configs/plugins/FluteCMS/flutecms_cs16_bridge.cfg")
-    copy_file(root / "configs/plugins/FluteCMS/flutecms_cs16_clans.cfg", package_root / "addons/amxmodx/configs/plugins/FluteCMS/flutecms_cs16_clans.cfg")
-    copy_file(root / "data/lang/flutecms_cs16_bridge.txt", package_root / "addons/amxmodx/data/lang/flutecms_cs16_bridge.txt")
-    copy_file(root / "data/lang/flutecms_cs16_clans.txt", package_root / "addons/amxmodx/data/lang/flutecms_cs16_clans.txt")
-    copy_file(root / "scripting/include/flutecms_cs16_bridge.inc", package_root / "addons/amxmodx/scripting/include/flutecms_cs16_bridge.inc")
-    copy_file(root / "scripting/include/flutecms_cs16_compat.inc", package_root / "addons/amxmodx/scripting/include/flutecms_cs16_compat.inc")
-    copy_file(root / "scripting/include/flutecms_cs16_clans.inc", package_root / "addons/amxmodx/scripting/include/flutecms_cs16_clans.inc")
-    copy_file(root / "README.md", package_root / "README.md")
-
-    docs_dst = package_root / "docs"
-    docs_dst.mkdir(parents=True, exist_ok=True)
+    for cfg in (root / "configs/plugins/FluteConnect").iterdir():
+        copy_file(cfg, amxx / "configs/plugins/FluteConnect" / cfg.name)
+    copy_file(root / "configs/plugins/FluteCMS/flutecms_cs16_clans.cfg", amxx / "configs/plugins/FluteCMS/flutecms_cs16_clans.cfg")
+    for lang in (root / "data/lang").glob("*.txt"):
+        copy_file(lang, amxx / "data/lang" / lang.name)
+    for inc in (root / "scripting/include").glob("*.inc"):
+        copy_file(inc, amxx / "scripting/include" / inc.name)
+    for doc in ("README.md", "README.en.md"):
+        copy_file(root / doc, package_root / doc)
     for doc in (root / "docs").glob("*.md"):
-        copy_file(doc, docs_dst / doc.name)
+        copy_file(doc, package_root / "docs" / doc.name)
 
     if archive.exists():
         archive.unlink()
-
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for file in package_root.rglob("*"):
+        for file in sorted(package_root.rglob("*")):
             if file.is_file():
                 zf.write(file, file.relative_to(package_root))
 
