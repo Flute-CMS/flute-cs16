@@ -1,196 +1,189 @@
-# Flute CMS CS 1.6 Bridge
+# FluteCS16Connect
 
-AMX Mod X плагин для Counter-Strike 1.6, который связывает игровой сервер с Flute CMS.
+[English](README.en.md)
 
-Плагин отвечает за серверную часть интеграции: синхронизацию игроков и прав, heartbeat сервера, блокировки чата и голоса, меню gag/mute, очередь команд из CMS и audit events.
+Плагин AMX Mod X для Counter-Strike 1.6, который подключает игровой сервер к сайту на Flute CMS через
+**Flute Link** (протокол Game Link v1). Сервер сам ходит на сайт по HTTPS — открывать порты не нужно.
 
-В комплекте также есть отдельный плагин кланов `flutecms_cs16_clans.amxx`: клан-профиль игрока, создание клана, топы по credits/kills/deaths/KDR, клан-чат, заявки/приглашения, роли, управление участниками, настройки клана, казна, клан-тег, shop-бонусы HP/armor/damage/speed/gravity/silent, перевод кредитов и отправка damage/kills/deaths/credits в Flute CMS.
+Что умеет:
 
-## Что умеет
+- синхронизация с сайтом (`POST /api/v1/link/sync`): онлайн, карта, игроки (SteamID, пинг, фраги, группы),
+  доставка команд с сайта и подтверждений, игровые события;
+- команды с сайта: консольные (`raw`) и действия — кик, сообщения в чат и HUD, gag/mute, бан/разбан, группы
+  (флаги AMXX или ваш VIP/админ-плагин), валюта (через шаблон команды), перезагрузка админов;
+- гарантии доставки: повторная доставка не исполняется дважды (24 ч), `delay`, `expires_at`, команды для
+  игроков офлайн выполняются при входе;
+- в игре: `/link КОД` (привязка аккаунта), `/login` (ссылка входа на сайт), `/balance`, `/menu` (`/flute`) и
+  `/settings` — меню сайта (магазин, профиль, настройки); всё и с `!`;
+- роли сайта → флаги AMXX (`flute_groups.ini`);
+- локальный движок блокировок чата и голоса (gag/mute, `/gag`, `/mute`, `/sorry`, `amx_gagmenu`, личный мут,
+  маршрутизация `sv_alltalk` 0..5, `+teamvoice`, антиспам голосом), natives/forwards для других плагинов;
+- необязательная подпись запросов (HMAC-SHA256).
 
-- Регистрирует сервер в Flute CMS по токену.
-- Отправляет heartbeat: карта, hostname, онлайн игроки, SteamID/IP/name, команда, ping, score.
-- Загружает права игрока из Flute CMS по `STEAM_`, `VALVE_`, IP и нику.
-- Поддерживает gag/mute для чата, голоса или сразу обоих каналов.
-- Сохраняет длительные блокировки через API.
-- Не дает админам с меньшим уровнем снимать блокировки админов выше уровнем.
-- Дает команды `/gag`, `/mute`, `/sorry`, `amx_gagmenu`.
-- Поддерживает персональный mute по типам: chat, voice или chat+voice.
-- Повторяет routing `sv_alltalk` 0..5 для чата и голоса, включая grace time после смерти.
-- Реализует `+teamvoice`: живые противники не слышат командный голос.
-- Умеет автоматически блокировать голос за spam voice.
-- Поддерживает обычную engine-сборку, Revoice/ReAPI-сборку и VTC API-сборку.
-- Экспортирует natives для сторонних AMXX-плагинов.
-- Имеет compatibility include для chat/voice/menu/vote плагинов: `flutecms_cs16_compat.inc`.
-- Отдельный clan-плагин экспортирует `flutecms_cs16_clans.inc`.
+Протокол: `app/Core/Api/GameLink/PROTOCOL.md` в репозитории Flute CMS.
 
 ## Требования
 
-- AMX Mod X 1.8.3+, рекомендуется AMXX 1.9+.
-- AMXX modules: `json`, `easy_http`.
-- Для обычной сборки: AMXX `engine`.
-- Для Revoice: совместимые версии ReHLDS, ReGameDLL и ReAPI.
-- Для VTC API: VoiceTranscoder/VTC_Api.
+- AMX Mod X **1.9** или **1.10**.
+- Модуль [AmxxEasyHttp](https://github.com/Next21Team/AmxxEasyHttp) (`easy_http`) 1.4.0+ — HTTP и JSON.
+- Модули `engine`, `fakemeta`, `cstrike` (стандартные).
+- Голос, на выбор (подключите **один** бинарник):
+  - `flute_cs16_connect.amxx` — обычный движок (`engine`);
+  - `flute_cs16_connect_revoice.amxx` — ReHLDS + ReAPI + Revoice (`reapi_vtc`);
+  - `flute_cs16_connect_vtc.amxx` — VoiceTranscoder (VTC_Api).
+- Игроки без Steam (VALVE_*, STEAM_ID_LAN, PENDING) протоколом не поддерживаются: они играют как обычно,
+  но не попадают в список игроков на сайте и не могут пользоваться `/link`, `/menu` и т. п.
 
-## Быстрая установка
+## Установка
 
-Скопируйте на сервер:
+1. Скопируйте из архива релиза `addons/` на сервер:
 
-```text
-addons/amxmodx/plugins/flutecms_cs16_bridge.amxx
-addons/amxmodx/plugins/flutecms_cs16_bridge_revoice.amxx
-addons/amxmodx/plugins/flutecms_cs16_bridge_vtc.amxx
-addons/amxmodx/plugins/flutecms_cs16_clans.amxx
-addons/amxmodx/configs/plugins/FluteCMS/flutecms_cs16_bridge.cfg
-addons/amxmodx/configs/plugins/FluteCMS/flutecms_cs16_clans.cfg
-addons/amxmodx/data/lang/flutecms_cs16_bridge.txt
-addons/amxmodx/data/lang/flutecms_cs16_clans.txt
-addons/amxmodx/scripting/include/flutecms_cs16_bridge.inc
-addons/amxmodx/scripting/include/flutecms_cs16_compat.inc
-addons/amxmodx/scripting/include/flutecms_cs16_clans.inc
+   ```text
+   addons/amxmodx/plugins/flute_cs16_connect.amxx            (или _revoice / _vtc)
+   addons/amxmodx/configs/plugins/FluteConnect/flute_connect.cfg
+   addons/amxmodx/configs/plugins/FluteConnect/flute_groups.ini
+   addons/amxmodx/data/lang/flute_cs16_connect.txt
+   addons/amxmodx/scripting/include/flutecms_cs16_*.inc      (для разработчиков плагинов)
+   ```
+
+2. В `addons/amxmodx/configs/plugins.ini` добавьте одну строку: `flute_cs16_connect.amxx`
+   (или `flute_cs16_connect_revoice.amxx` / `flute_cs16_connect_vtc.amxx`). Модуль `easy_http` должен быть
+   включён в `modules.ini`.
+3. На сайте: Админка → Серверы → сервер → **Flute Link** → скопируйте токен (`flute_srv_…`).
+4. В консоли сервера:
+
+   ```text
+   flute_setup https://ваш-сайт.ru flute_srv_ваш_токен
+   ```
+
+   Команда выставит `flute_url`/`flute_token`, перепишет `flute_connect.cfg` и сразу синхронизируется.
+   Проверка: `flute_status`.
+
+## Настройки (`configs/plugins/FluteConnect/flute_connect.cfg`)
+
+| cvar | по умолчанию | что делает |
+|---|---|---|
+| `flute_url` | `""` | адрес сайта, например `https://example.com` (без `/api`), подкаталог допустим |
+| `flute_token` | `""` | токен сервера `flute_srv_…`; никому не показывайте, в логи не пишется |
+| `flute_sign_requests` | `0` | `1` — подписывать запросы; обязательно, если на сайте включено «Требовать подпись» |
+| `flute_sync_min` / `flute_sync_max` | `3` / `120` | границы для `next_sync` сайта и для паузы после ошибок, секунды |
+| `flute_http_timeout_ms` / `flute_connect_timeout_ms` | `8000` / `3000` | таймауты HTTP |
+| `flute_allow_raw` | `1` | выполнять консольные команды с сайта |
+| `flute_command_blacklist` | `quit,exit,…,flute_` | запрещённые префиксы первой команды (через запятую); `;` и переносы строк запрещены всегда |
+| `flute_offline_retry` | `600` | через сколько секунд сайту повторить команду для игрока офлайн |
+| `flute_events` | `player.join,player.quit,player.death,round.end,map.start` | какие события отправлять на сайт |
+| `flute_access_enabled` | `1` | загружать роли сайта при входе и выдавать флаги по `flute_groups.ini` |
+| `flute_access_cache_seconds` | `300` | как долго не перезапрашивать роли игрока |
+| `flute_default_admin_level` | `0` | уровень админа для блокировок, выданных сайтом/консолью |
+| `flute_ban_cmd` | `amx_ban #{userid} {minutes} '{reason}'` | `ban.apply` для игрока онлайн |
+| `flute_ban_offline_cmd` | `amx_addban '{steam2}' {minutes} '{reason}'` | `ban.apply` для игрока офлайн |
+| `flute_unban_cmd` | `amx_unban '{steam2}'` | `ban.lift` |
+| `flute_group_vip_add_cmd` / `_remove_cmd` | `""` | `group.add/remove` для групп `vip:<имя>` (ваш VIP-плагин) |
+| `flute_group_admin_add_cmd` / `_remove_cmd` | `""` | то же для `admin:<имя>` |
+| `flute_economy_deposit_cmd` / `flute_economy_withdraw_cmd` | `""` | `economy.*` (ваш магазин); пусто — сайт не будет их отправлять |
+| `flute_admin_reload_cmd` | `amx_reloadadmins` | `admin.reload` |
+| `flute_vip_reload_cmd` | `""` | `vip.reload`; пусто — не поддерживается |
+| `flute_comms_enabled` | `1` | движок gag/mute (и действия `comms.*`) |
+| `flute_gag_times`, `flute_gag_reasons` | | пункты меню `/gag` (`i` минуты, `h`, `d`, `w`, `m` = 30 дн.) |
+| `flute_gag_access` / `flute_gag_high_access` / `flute_gag_immunity_flags` | `d` / `l` / `a` | флаги: право gag, «старший» админ, иммунитет |
+| `flute_gag_manage_own_level_only` | `1` | нельзя снять блокировку админа уровнем выше |
+| `flute_chat_intercept` | `1` | плагин сам рассылает чат (нужно для личного мута и alltalk-маршрутизации) |
+| `flute_voice_enabled`, `flute_teamvoice_enabled` | `1` | управление голосом и `+teamvoice` |
+| `flute_dead_info_grace_seconds` | `5` | сколько секунд после смерти игрок ещё «жив» для маршрутизации |
+| `flute_voice_spam_window` / `_max_starts` / `_block_seconds` | `8.0` / `8` / `300` | антиспам голосом |
+| `flute_sorry_cooldown` | `60` | пауза между `/sorry` |
+| `flute_prefix` | `[Flute]` | префикс сообщений в чате |
+| `flute_debug` | `0` | подробный лог (токен не пишется никогда) |
+
+**Шаблоны команд.** Одинарная кавычка `'` превращается в `"` при выполнении (в cfg HL нельзя вложить `"`).
+Подстановки: `{userid}`, `{steam2}` (`STEAM_0:Y:Z`), `{name}`, `{reason}`, `{seconds}`, `{minutes}`
+(округление вверх, `0` = навсегда), `{group}`, `{amount}`, `{currency}`. Значения очищаются от `" ' ; \`.
+Для AMXBans 6 / FreshBans (порядок «время, игрок»): `flute_ban_cmd "amx_ban {minutes} #{userid} '{reason}'"`;
+офлайн-бан и разбан у этих систем зависят от версии — проверьте синтаксис своей сборки.
+
+**`flute_groups.ini`** — «имя группы/роли сайта» → флаги AMXX:
+
+```ini
+"VIP"    "t"
+"Admin"  "bcdefijmnopqrsu"
 ```
 
-В `plugins.ini` подключайте только один бинарник: обычный `flutecms_cs16_bridge.amxx`, Revoice/ReAPI `flutecms_cs16_bridge_revoice.amxx` или VoiceTranscoder/VTC_Api `flutecms_cs16_bridge_vtc.amxx`.
+Используется для ролей игрока (при входе) и для `group.add`/`group.remove` без префикса. Плагин снимает только
+флаги, которые выдал сам, — админы из `users.ini` свои сохраняют. Выдачи со сроком хранятся локально и
+применяются при каждом входе; после `amx_reloadadmins` и смены ника флаги возвращаются автоматически.
 
-Кланы подключаются отдельно:
+## Команды
 
-```text
-flutecms_cs16_clans.amxx
-```
+| команда | кто | что делает |
+|---|---|---|
+| `flute_setup <url> <token>` | консоль / RCON | подключить сервер |
+| `flute_status` | консоль / RCON | состояние: соединение, последняя ошибка, очереди |
+| `flute_sync` | консоль / RCON | синхронизироваться сейчас |
+| `flute_sync_access` | консоль / RCON | перечитать роли игроков онлайн |
+| `flute_players` | консоль / RCON | список игроков, как он уходит на сайт |
+| `flute_kick`, `flute_gag`/`amx_gag`, `flute_ungag`/`amx_ungag`, `amx_mute`, `amx_unmute`, `amx_gagmenu` | админ | модерация |
+| `/link КОД`, `/login`, `/balance`, `/menu`, `/flute`, `/settings` (и с `!`) | игрок | аккаунт и меню сайта |
+| `/gag`, `/mute`, `/sorry` | игрок / админ | блокировки и личный мут |
 
-Добавьте в `addons/amxmodx/configs/plugins.ini`:
+Ссылки в чате CS 1.6 не кликабельны: `/login` и ссылки из меню дублируются в консоль игрока (`~`).
 
-```text
-flutecms_cs16_bridge.amxx
-```
+## Интеграции
 
-Заполните в конфиге два обязательных значения:
+- **Бан-системы, VIP, магазины** — через шаблоны команд выше; пустой шаблон = действие не заявляется сайту.
+- **Другие плагины** — include `flutecms_cs16_bridge.inc` (natives/forwards) и `flutecms_cs16_compat.inc`;
+  библиотека `flutecms_cs16_bridge` зарегистрирована как раньше. Подробно: [docs/plugin-compatibility.md](docs/plugin-compatibility.md),
+  маршрутизация чата/голоса: [docs/communication-routing.md](docs/communication-routing.md).
+- **Кланы** (`flutecms_cs16_clans.amxx`) — отдельный плагин со своим старым API кланов
+  (`flute_clans_api_base`, `flute_clans_server_token` обязательны): [docs/clans-integration-ru.md](docs/clans-integration-ru.md).
 
-```cfg
-flute_api_base "https://your-domain.example/api/cs16"
-flute_server_token "long-random-token-from-flute"
-```
+## Переход с FluteCMS CS16 Bridge
 
-Основной конфиг специально короткий. Все дополнительные CVAR описаны в [docs/config-reference.md](docs/config-reference.md).
+Старый API (`/api/cs16`) и его токен с Flute Link не работают — нужен новый токен `flute_srv_…`.
 
-Если установлен plugin кланов, его `flute_clans_api_base` и `flute_clans_server_token` можно оставить пустыми: он возьмет URL и token из bridge-конфига.
+1. Удалите `flutecms_cs16_bridge*.amxx` из `plugins/` и `plugins.ini`, поставьте `flute_cs16_connect*.amxx`.
+2. Выполните `flute_setup <url> <token>`. Старый `configs/plugins/FluteCMS/flutecms_cs16_bridge.cfg` можно удалить
+   (пока он есть, а новый не настроен, плагин пишет в лог подсказку MIGRATION).
+3. Перенесите свои значения:
 
-## Сборка
+| было | стало |
+|---|---|
+| `flute_api_base` (`https://site/api/cs16`) | `flute_url` (`https://site`) |
+| `flute_server_token` | `flute_token` (новый, `flute_srv_…`) |
+| `flute_server_id` | не нужен — id приходит с сайта |
+| `flute_poll_interval`, `flute_fail_backoff_seconds` | `flute_sync_min`, `flute_sync_max` (интервал задаёт сайт) |
+| `flute_queue_enabled` | — (команды приходят всегда) |
+| `flute_queue_allow_raw` (было `0`) | `flute_allow_raw` (по умолчанию `1`) |
+| `flute_queue_allow_prefixes` (разрешённые) | `flute_command_blacklist` (запрещённые) |
+| `flute_comms_persist_min_seconds`, `flute_delete_expired_access` | — (блокировки хранятся локально всегда) |
+| остальные `flute_gag_*`, `flute_voice_*`, `flute_chat_intercept`, `flute_prefix`, `flute_debug`, `flute_access_*` | без изменений |
+| `data/lang/flutecms_cs16_bridge.txt` | `data/lang/flute_cs16_connect.txt` |
 
-Собрать engine и Revoice/ReAPI варианты:
+Блокировки, сохранённые через старый API (`/comms`), автоматически не переносятся. Новые блокировки хранятся в
+`addons/amxmodx/data/flute_connect_state.json`.
+
+## Частые проблемы
+
+- **`sync refused: unauthorized`** — неверный токен или его сбросили в админке (старый умирает сразу). Возьмите
+  новый и снова `flute_setup`.
+- **`invalid_signature`** — на сайте включена обязательная подпись: `flute_sign_requests 1`. Если уже включено —
+  проверьте часы сервера (`date`): допуск ±60 с, синхронизируйте через NTP.
+- **`too_many_requests` (429)** — плагин сам ждёт `Retry-After`; если повторяется, не ставьте `flute_sync_max`
+  слишком маленьким и проверьте, не работают ли два сервера с одним токеном.
+- **`network` / `http_5xx`** — сайт недоступен; плагин повторяет с нарастающей паузой до `flute_sync_max`,
+  подтверждения команд копятся локально и уйдут позже.
+- **Игрок не виден на сайте / `/link` пишет про Steam ID** — клиент без Steam (non-Steam, LAN): такие игроки не
+  поддерживаются протоколом.
+- **Меню пустое или «нет меню»** — меню выключено на сайте (Админка → Серверы → «Игровое меню») или сайт ещё не
+  прислал `menu_enabled`; проверьте `flute_status` и что синхронизация проходит.
+- **Команды с сайта не выполняются** — `flute_status` (ошибка, очередь), `flute_debug 1` покажет каждую
+  команду; `raw` блокируется `flute_command_blacklist` и символом `;`.
+
+## Сборка и проверка
 
 ```bash
-bash tools/build.sh
+bash tools/build.sh                       # AMXX 1.9: все варианты + кланы + selftest в dist/
+AMXXPC_DIR=/path/to/amxx-1.10/addons/amxmodx/scripting bash tools/build.sh   # компилятор 1.10
+python3 tools/package_release.py          # dist/FluteCS16Connect.zip
 ```
 
-На Linux/WSL компилятору AMXX нужен 32-bit runtime. Для Ubuntu:
-
-```bash
-sudo dpkg --add-architecture i386
-sudo apt-get update
-sudo apt-get install -y libc6:i386 libstdc++6:i386 unzip
-```
-
-Собрать ZIP для релиза:
-
-```bash
-python3 tools/package_release.py
-```
-
-Ручная AMXX-сборка:
-
-```bash
-amxxpc flutecms_cs16_bridge.sma -iinclude
-```
-
-Revoice/ReAPI:
-
-```bash
-amxxpc flutecms_cs16_bridge.sma FLUTE_USE_REAPI_VTC=1 -iinclude -i/path/to/reapi/include
-```
-
-VTC API:
-
-```bash
-amxxpc flutecms_cs16_bridge.sma FLUTE_USE_VTC_API=1 -iinclude
-```
-
-## Проверка
-
-Проверить API contract и запуск плагина на Docker CS 1.6:
-
-```bash
-python3 tools/validate_integration.py
-```
-
-Проверить только запуск HLDS/AMXX/плагина:
-
-```bash
-python3 tools/validate_cs16_server.py
-```
-
-Проверить Revoice/ReAPI бинарь:
-
-```bash
-python3 tools/validate_cs16_server.py --revoice --container flute-cs16-validation-revoice --port 27017
-```
-
-Проверка поднимает mock Flute API, дергает API endpoints, запускает HLDS в Docker, проверяет загрузку AMXX, `easy_http`, плагина, отсутствие AMXX runtime errors и отсутствие crash/restart за время проверки.
-
-## API Flute CMS
-
-Плагину нужны endpoints:
-
-- `GET /server`
-- `POST /server/heartbeat`
-- `GET /players/access`
-- `GET /comms/active`
-- `POST /comms`
-- `PATCH /comms/{id}`
-- `DELETE /comms/{id}`
-- `GET /commands/queue`
-- `POST /commands/{id}/complete`
-- `POST /events`
-
-Полный контракт: [docs/flute-api-contract.md](docs/flute-api-contract.md).
-
-Контракт кланов: [docs/clans-api-contract.md](docs/clans-api-contract.md).
-
-Инструкция по кланам: [docs/clans-integration-ru.md](docs/clans-integration-ru.md), [docs/clans-integration-en.md](docs/clans-integration-en.md).
-
-Что нужно реализовать на стороне Flute CMS перед production: [docs/flute-backend-checklist.md](docs/flute-backend-checklist.md).
-
-## Совместимость со сторонними плагинами
-
-Для новых интеграций используйте основной include. Он дает стабильные enum, result-коды, forwards и доступ к полному состоянию блока:
-
-```pawn
-#include <flutecms_cs16_bridge>
-
-if (!flute_can_send_chat(id)) {
-    return PLUGIN_HANDLED;
-}
-
-new FluteResult:result = flute_block_user_ex(target, admin, 600, FluteBlock_Both, "Spam", true);
-```
-
-Для короткой адаптации существующих chat/voice/menu/vote/admin плагинов есть wrapper:
-
-```pawn
-#include <flutecms_cs16_compat>
-
-if (!cs16link_can_chat(id)) {
-    return PLUGIN_HANDLED;
-}
-```
-
-Доступны проверки chat/voice, routing-проверки receiver/sender, personal mute API, причина/время/админ блока, создание, exact-update и частичное снятие блокировок с кодами ошибок, событие `OnFluteCommsChanged`, а также командные алиасы `amx_gag`, `amx_ungag`, `amx_mute`, `amx_unmute`. Подробности: [docs/plugin-compatibility.md](docs/plugin-compatibility.md).
-
-## CI/CD
-
-В репе есть GitHub Actions:
-
-- `.github/workflows/ci.yml` - сборка обеих AMXX-версий, API contract validation, загрузка artifacts.
-- `.github/workflows/release.yml` - сборка и публикация release assets при пуше тега `v*`.
-
-В workflow используются только `bash` и `python3`.
+Ручной план проверки и автотесты: [docs/testing.md](docs/testing.md).

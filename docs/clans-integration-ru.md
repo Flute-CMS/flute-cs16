@@ -43,7 +43,7 @@ addons/amxmodx/scripting/include/flutecms_cs16_clans.inc
 flutecms_cs16_clans.amxx
 ```
 
-Если bridge-плагин уже установлен, clan-плагин автоматически использует `flute_api_base` и `flute_server_token`. В отдельном режиме заполните свои значения:
+Плагин кланов по-прежнему работает со старым API кланов (`<site>/api/cs16/clans/...`), а не с Flute Link, поэтому FluteCS16Connect его не настраивает. Заполните его собственные значения (пустые берутся только из устаревших cvar `flute_api_base` / `flute_server_token`, которые FluteCS16Connect больше не выставляет):
 
 ```cfg
 flute_clans_api_base "https://site.example/api/cs16"

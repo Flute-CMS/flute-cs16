@@ -43,7 +43,7 @@ Add to `addons/amxmodx/configs/plugins.ini`:
 flutecms_cs16_clans.amxx
 ```
 
-If the bridge plugin is installed, the clan plugin automatically reuses `flute_api_base` and `flute_server_token`. For standalone deployment, set clan-specific values:
+The clan plugin still uses the legacy clans API (`<site>/api/cs16/clans/...`), not Flute Link, so FluteCS16Connect does not configure it. Set its own values (empty ones fall back only to the deprecated `flute_api_base` / `flute_server_token` cvars, which FluteCS16Connect no longer sets):
 
 ```cfg
 flute_clans_api_base "https://site.example/api/cs16"

@@ -2,6 +2,18 @@
 
 Этот плагин можно использовать как центральный источник gag/mute для кастомных чатов, vote gag, меню админов, voice-хелперов, статистики и старых локальных gag/mute решений.
 
+FluteCS16Connect сохраняет API бывшего FluteCMS CS16 Bridge без изменений: те же natives, forwards, include-файлы
+и имя библиотеки `flutecms_cs16_bridge` (дополнительно зарегистрирована `flute_cs16_connect`). Что изменилось по смыслу:
+
+- блокировки хранятся локально (`addons/amxmodx/data/flute_connect_state.json`, по SteamID), а не в API сайта;
+  `block_id` / `flute_get_user_block_id()` теперь всегда `0`;
+- `flute_is_ready()` / `OnFluteReady(server_id)` — первая успешная синхронизация с Flute Link (`POST /link/sync`);
+  движок блокировок работает и без неё, `FluteResult_NotReady` больше не возвращается;
+- `OnFluteAccessLoaded`: `user_id` — id привязанного аккаунта сайта (0 если не привязан), `admin_level` — наибольший
+  `priority` ролей игрока, `flags` — итоговые флаги Flute (роли + выданные группы, см. `flute_groups.ini`),
+  `services` — имена ролей в виде `,VIP,Admin,`; `flute_user_has_service(id, "VIP")` проверяет роль;
+- `flute_reload_user(id)` перечитывает локальную блокировку, флаги и карточку игрока с сайта.
+
 ## Основной include
 
 ```pawn
@@ -52,7 +64,7 @@ flute_unblock_user(target, admin)
 flute_reload_user(target)
 ```
 
-`length_seconds = 0` означает бессрочно. Блокировки короче `flute_comms_persist_min_seconds` остаются локальными на карту.
+`length_seconds = 0` означает бессрочно. С `persist = true` блокировка сохраняется в локальный файл и переживает реконнект и смену карты.
 
 Для новых интеграций лучше использовать расширенные natives: они возвращают причину отказа, а не просто `true/false`.
 
@@ -60,7 +72,7 @@ flute_reload_user(target)
 new FluteResult:result = flute_block_user_ex(target, admin, 600, FluteBlock_Both, "Spam", true);
 
 if (result != FluteResult_Ok) {
-    // FluteResult_NotReady, InvalidPlayer, Disabled, NoAccess, NotBlocked, Error
+    // InvalidPlayer, Disabled, NoAccess, NotBlocked, Error
 }
 ```
 

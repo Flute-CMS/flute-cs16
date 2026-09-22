@@ -1,6 +1,6 @@
 # Flute CS 1.6 Clans API Contract
 
-Base URL is the same as the CS 1.6 bridge API, for example:
+Base URL is the legacy CS 1.6 API (the old FluteCMS CS16 Bridge base; FluteCS16Connect itself uses Flute Link), for example:
 
 ```text
 https://site.example/api/cs16
