@@ -19,6 +19,11 @@ public FluteOnSay(id)
 		return PLUGIN_HANDLED;
 	}
 
+	if (FluteHandleChatCommand(id, text))
+	{
+		return PLUGIN_HANDLED;
+	}
+
 	if (equali(text, "/gag"))
 	{
 		ShowGagMenu(id);
@@ -79,6 +84,44 @@ public FluteOnSayTeam(id)
 	}
 
 	return FluteRelayChat(id, text, true);
+}
+
+// /link CODE, /login, /balance, /menu, /flute, /settings — with "/" or "!".
+stock bool:FluteHandleChatCommand(id, const text[])
+{
+	if (text[0] != '/' && text[0] != '!')
+	{
+		return false;
+	}
+
+	new command[16], arg[32];
+	parse(text[1], command, charsmax(command), arg, charsmax(arg));
+
+	if (equali(command, "link"))
+	{
+		FluteCmdLink(id, arg);
+	}
+	else if (equali(command, "login"))
+	{
+		FluteCmdLogin(id);
+	}
+	else if (equali(command, "balance"))
+	{
+		FluteCmdBalance(id);
+	}
+	else if (g_menuEnabled && (equali(command, "menu") || equali(command, "flute")))
+	{
+		FluteCmdMenu(id, "");
+	}
+	else if (g_menuEnabled && equali(command, "settings"))
+	{
+		FluteCmdMenu(id, "core.settings");
+	}
+	else
+	{
+		return false;
+	}
+	return true;
 }
 
 stock FluteRelayChat(sender, const text[], bool:teamOnly)

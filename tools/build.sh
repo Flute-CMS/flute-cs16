@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Builds every plugin variant into dist/.
+#   AMXXPC_DIR=/path/to/addons/amxmodx/scripting  use another compiler (e.g. AMXX 1.10) instead of 1.9
+#   SKIP_REVOICE=1 / SKIP_VTC=1                   skip a variant
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -47,38 +50,32 @@ if [[ "$SKIP_REVOICE" != "1" ]]; then
   fi
 fi
 
-COMPILER="$AMXX_DIR/addons/amxmodx/scripting/amxxpc"
-COMPILER_DIR="$(dirname "$COMPILER")"
-COMMON_INCLUDES=(
+COMPILER_DIR="${AMXXPC_DIR:-$AMXX_DIR/addons/amxmodx/scripting}"
+COMPILER="$COMPILER_DIR/amxxpc"
+INCLUDES=(
   "-iscripting"
   "-iscripting/include"
-  "-iscripting/flutecms_cs16"
   "-i$EASYHTTP_DIR/AmxxEasyHttp-main/amxx/scripting/include"
 )
 
-(
-  cd "$ROOT"
-  LD_LIBRARY_PATH="$COMPILER_DIR:${LD_LIBRARY_PATH:-}" "$COMPILER" "scripting/flutecms_cs16_bridge.sma" "-odist/flutecms_cs16_bridge_engine.amxx" "${COMMON_INCLUDES[@]}"
-)
+compile() {
+  local src="$1" out="$2"
+  shift 2
+  echo "== $out"
+  (
+    cd "$ROOT"
+    LD_LIBRARY_PATH="$COMPILER_DIR:${LD_LIBRARY_PATH:-}" "$COMPILER" "$src" "-o$DIST/$out" "${INCLUDES[@]}" "$@"
+  )
+}
 
-(
-  cd "$ROOT"
-  LD_LIBRARY_PATH="$COMPILER_DIR:${LD_LIBRARY_PATH:-}" "$COMPILER" "scripting/flutecms_cs16_clans.sma" "-odist/flutecms_cs16_clans.amxx" "${COMMON_INCLUDES[@]}"
-)
-
+compile scripting/flute_cs16_connect.sma flute_cs16_connect.amxx
+compile scripting/flutecms_cs16_clans.sma flutecms_cs16_clans.amxx
+compile scripting/tests/flute_cs16_selftest.sma flute_cs16_selftest.amxx
 if [[ "$SKIP_REVOICE" != "1" ]]; then
-  (
-    cd "$ROOT"
-    LD_LIBRARY_PATH="$COMPILER_DIR:${LD_LIBRARY_PATH:-}" "$COMPILER" "scripting/flutecms_cs16_bridge.sma" "FLUTE_USE_REAPI_VTC=1" "-odist/flutecms_cs16_bridge_revoice.amxx" "${COMMON_INCLUDES[@]}" "-i$REAPI_DIR/addons/amxmodx/scripting/include"
-  )
+  compile scripting/flute_cs16_connect.sma flute_cs16_connect_revoice.amxx FLUTE_USE_REAPI_VTC=1 "-i$REAPI_DIR/addons/amxmodx/scripting/include"
 fi
-
 if [[ "$SKIP_VTC" != "1" ]]; then
-  (
-    cd "$ROOT"
-    LD_LIBRARY_PATH="$COMPILER_DIR:${LD_LIBRARY_PATH:-}" "$COMPILER" "scripting/flutecms_cs16_bridge.sma" "FLUTE_USE_VTC_API=1" "-odist/flutecms_cs16_bridge_vtc.amxx" "${COMMON_INCLUDES[@]}"
-  )
+  compile scripting/flute_cs16_connect.sma flute_cs16_connect_vtc.amxx FLUTE_USE_VTC_API=1
 fi
 
-cp -f "$DIST/flutecms_cs16_bridge_engine.amxx" "$DIST/flutecms_cs16_bridge.amxx"
 echo "Build OK: $DIST"

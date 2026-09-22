@@ -149,12 +149,3 @@ public FluteOnVoiceSetClientListening(receiver, sender, bool:listen)
 	engfunc(EngFunc_SetClientListening, receiver, sender, allowed);
 	return FMRES_SUPERCEDE;
 }
-
-public FluteOnDeathMsg()
-{
-	new victim = read_data(2);
-	if (victim >= 1 && victim <= FLUTE_MAX_PLAYERS)
-	{
-		g_deadAt[victim] = get_systime();
-	}
-}

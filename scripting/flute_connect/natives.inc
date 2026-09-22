@@ -10,7 +10,9 @@ stock bool:FluteNativeIndexValid(index)
 
 public plugin_natives()
 {
+	// Old library name kept so plugins written for the bridge keep working.
 	register_library("flutecms_cs16_bridge");
+	register_library("flute_cs16_connect");
 	register_native("flute_is_ready", "Native_IsReady");
 	register_native("flute_get_server_id", "Native_GetServerId");
 	register_native("flute_get_user_id", "Native_GetUserId");
@@ -286,12 +288,13 @@ public Native_SetPersonalMute(plugin, params)
 public Native_ReloadUser(plugin, params)
 {
 	new index = get_param(1);
-	if (!FluteIsValidClient(index) || !g_ready)
+	if (!FluteIsValidClient(index))
 	{
 		return false;
 	}
 
-	FluteRequestAccess(index);
-	FluteRequestActiveBlock(index);
+	FluteCommsLoad(index);
+	FluteReapplyFlags(index);
+	FluteRequestAccess(index, true);
 	return true;
 }

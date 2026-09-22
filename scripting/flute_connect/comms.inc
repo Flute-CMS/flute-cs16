@@ -34,37 +34,6 @@ stock bool:FluteExpiresNotBefore(existingExpired, nextExpired)
 	return existingExpired >= nextExpired;
 }
 
-stock FluteBuildPlayerUserData(index, const authid[], data[], maxlen)
-{
-	formatex(data, maxlen, "%d|%s", index, authid);
-}
-
-stock FluteParsePlayerUserData(const data[], &index, authid[], maxlen)
-{
-	new indexText[8];
-	copyc(indexText, charsmax(indexText), data, '|');
-	index = str_to_num(indexText);
-	authid[0] = 0;
-
-	new split = contain(data, "|");
-	if (split >= 0)
-	{
-		copy(authid, maxlen, data[split + 1]);
-	}
-}
-
-stock bool:FluteClientMatchesAuth(index, const authid[])
-{
-	if (!authid[0] || !FluteIsValidClient(index))
-	{
-		return false;
-	}
-
-	new current[35];
-	FluteGetAuthId(index, current, charsmax(current));
-	return FluteAuthEquals(current, authid);
-}
-
 stock FluteGetChannelExpired(index, type)
 {
 	new expired = g_blockChannelExpired[index][type];
@@ -213,11 +182,6 @@ stock bool:FluteCanManageBlock(admin, target)
 
 stock FluteValidateBlockChange(index, admin, bool:requireExisting)
 {
-	if (!g_ready)
-	{
-		return FluteResult_NotReady;
-	}
-
 	if (!FluteIsValidClient(index))
 	{
 		return FluteResult_InvalidPlayer;
@@ -245,28 +209,6 @@ stock FluteEmitCommsChanged(index, admin, action, type, blockId, expire, const r
 {
 	new ret;
 	ExecuteForward(g_forwardCommsChanged, ret, index, admin, action, type, blockId, expire, reason);
-}
-
-stock bool:FluteShouldPersistBlock(lengthSeconds)
-{
-	if (lengthSeconds <= 0)
-	{
-		return true;
-	}
-
-	new minSeconds = get_pcvar_num(g_cvar[CVAR_COMMS_PERSIST_MIN]);
-	if (minSeconds >= 0)
-	{
-		return bool:(lengthSeconds >= minSeconds);
-	}
-
-	new timeleft = get_timeleft();
-	if (timeleft <= 0)
-	{
-		return true;
-	}
-
-	return bool:(lengthSeconds > timeleft);
 }
 
 stock bool:FluteApplyBlock(index, admin, lengthSeconds, type, const reason[], bool:persist)
@@ -323,7 +265,7 @@ stock bool:FluteApplyBlock(index, admin, lengthSeconds, type, const reason[], bo
 	ExecuteForward(g_forwardBlockAction, ret, index, admin, type, true);
 	FluteEmitCommsChanged(index, admin, wasBlocked ? FluteBlockAction_Updated : FluteBlockAction_Created, g_blockType[index], g_blockId[index], g_blockExpired[index], g_blockReason[index]);
 
-	if (persist && FluteShouldPersistBlock(lengthSeconds))
+	if (persist)
 	{
 		FlutePersistBlock(index);
 	}
@@ -375,7 +317,7 @@ stock bool:FluteUpdateBlock(index, admin, lengthSeconds, type, const reason[], b
 	FluteSetVoiceState(index);
 	FluteEmitCommsChanged(index, admin, FluteBlockAction_Updated, type, g_blockId[index], g_blockExpired[index], g_blockReason[index]);
 
-	if (persist && FluteShouldPersistBlock(lengthSeconds))
+	if (persist)
 	{
 		FlutePersistBlock(index);
 	}
@@ -415,7 +357,7 @@ stock bool:FluteRemoveBlockType(index, admin, type, bool:persist)
 	ExecuteForward(g_forwardBlockAction, ret, index, admin, type, false);
 	FluteEmitCommsChanged(index, admin, FluteBlockAction_Updated, remainingType, g_blockId[index], g_blockExpired[index], g_blockReason[index]);
 
-	if (persist && FluteShouldPersistBlock(g_blockLength[index]))
+	if (persist)
 	{
 		FlutePersistBlock(index);
 	}
@@ -471,204 +413,154 @@ stock bool:FluteRemoveBlockEx(index, admin, bool:persist, action)
 	ExecuteForward(g_forwardBlockAction, ret, index, admin, oldType, false);
 	FluteEmitCommsChanged(index, admin, action, oldType, blockId, oldExpire, oldReason);
 
-	if (persist && blockId > 0)
+	if (persist)
 	{
-		FluteDeleteBlock(blockId, admin);
+		FlutePersistBlock(index);
 	}
 
 	return true;
 }
 
+// --- local persistence (state.inc "comms"), keyed by SteamID: blocks survive reconnects and map changes ---
+
 stock FlutePersistBlock(index)
 {
-	new name[32], authid[35], ip[64], eName[96], eReason[160], eAdmin[64], body[1024], endpoint[96], method[8], data[48];
-	get_user_name(index, name, charsmax(name));
-	FluteGetAuthId(index, authid, charsmax(authid));
-	get_user_ip(index, ip, charsmax(ip), 1);
-	FluteEscapeJson(name, eName, charsmax(eName));
-	FluteEscapeJson(g_blockReason[index], eReason, charsmax(eReason));
-	FluteEscapeJson(g_blockAdminNick[index], eAdmin, charsmax(eAdmin));
-
-	formatex(body, charsmax(body),
-		"{^"server_id^":%d,^"authid^":^"%s^",^"ip^":^"%s^",^"name^":^"%s^",^"type^":%d,^"length^":%d,^"reason^":^"%s^",^"admin_id^":%d,^"admin_nick^":^"%s^",^"admin_level^":%d}",
-		g_serverId, authid, ip, eName, g_blockType[index], g_blockLength[index], eReason, g_blockAdminId[index], eAdmin, g_blockAdminLevel[index]
-	);
-
-	if (g_blockId[index] > 0)
-	{
-		formatex(endpoint, charsmax(endpoint), "/comms/%d", g_blockId[index]);
-		copy(method, charsmax(method), "PATCH");
-	}
-	else
-	{
-		copy(endpoint, charsmax(endpoint), "/comms");
-		copy(method, charsmax(method), "POST");
-	}
-
-	FluteBuildPlayerUserData(index, authid, data, charsmax(data));
-	FluteApiRequest(method, endpoint, "FluteOnPersistBlock", body, data);
-}
-
-public FluteOnPersistBlock(EzHttpRequest:request_id)
-{
-	if (!FluteHttpOk(request_id, "comms create"))
-	{
-		return PLUGIN_HANDLED;
-	}
-
-	new body[1024], authid[35], data[48], requestAuth[35], requestIndex;
-	ezhttp_get_user_data(request_id, data);
-	FluteParsePlayerUserData(data, requestIndex, requestAuth, charsmax(requestAuth));
-	ezhttp_get_data(request_id, body, charsmax(body));
-	new JSON:root = json_parse(body);
-	if (root == Invalid_JSON)
-	{
-		return PLUGIN_HANDLED;
-	}
-
-	json_object_get_string(root, "authid", authid, charsmax(authid));
-	if (!authid[0])
-	{
-		copy(authid, charsmax(authid), requestAuth);
-	}
-
-	new target = FluteFindPlayer(authid);
-	if (!target && requestIndex > 0 && FluteClientMatchesAuth(requestIndex, authid))
-	{
-		target = requestIndex;
-	}
-	if (target)
-	{
-		new blockId = json_object_get_number(root, "id");
-		if (blockId > 0)
-		{
-			g_blockId[target] = blockId;
-		}
-		new expired = json_object_get_number(root, "expired");
-		if (expired > 0)
-		{
-			g_blockExpired[target] = expired;
-		}
-	}
-
-	json_free(root);
-	return PLUGIN_HANDLED;
-}
-
-stock FluteDeleteBlock(blockId, admin)
-{
-	new endpoint[96], adminName[32], eAdmin[64], body[256];
-	if (admin > 0 && is_user_connected(admin))
-	{
-		get_user_name(admin, adminName, charsmax(adminName));
-	}
-	else
-	{
-		copy(adminName, charsmax(adminName), "Console");
-	}
-
-	FluteEscapeJson(adminName, eAdmin, charsmax(eAdmin));
-	formatex(endpoint, charsmax(endpoint), "/comms/%d", blockId);
-	formatex(body, charsmax(body), "{^"server_id^":%d,^"admin_id^":%d,^"admin_nick^":^"%s^"}", g_serverId, admin > 0 ? g_fluteUserId[admin] : 0, eAdmin);
-	FluteApiRequest("DELETE", endpoint, "FluteOnDeleteBlock", body);
-}
-
-public FluteOnDeleteBlock(EzHttpRequest:request_id)
-{
-	FluteHttpOk(request_id, "comms delete");
-	return PLUGIN_HANDLED;
-}
-
-stock FluteRequestActiveBlock(index)
-{
-	if (!FluteIsValidClient(index) || get_pcvar_num(g_cvar[CVAR_COMMS_ENABLED]) <= 0)
+	if (!g_steam[index][0])
 	{
 		return;
 	}
-
-	new authid[35], ip[64], endpoint[256], qAuth[96], qIp[96], data[48];
-	FluteGetAuthId(index, authid, charsmax(authid));
-	get_user_ip(index, ip, charsmax(ip), 1);
-	FluteUrlEncode(authid, qAuth, charsmax(qAuth));
-	FluteUrlEncode(ip, qIp, charsmax(qIp));
-	FluteBuildPlayerUserData(index, authid, data, charsmax(data));
-	formatex(endpoint, charsmax(endpoint), "/comms/active?server_id=%d&steamid=%s&ip=%s", g_serverId, qAuth, qIp);
-	FluteApiRequest("GET", endpoint, "FluteOnActiveBlock", "", data);
+	if (!g_blockType[index])
+	{
+		ezjson_object_remove(g_stComms, g_steam[index]);
+		FluteStateDirty();
+		return;
+	}
+	new EzJSON:record = ezjson_init_object();
+	ezjson_object_set_number(record, "type", g_blockType[index]);
+	ezjson_object_set_number(record, "chat", (g_blockType[index] & FluteBlock_Chat) ? FluteGetChannelExpired(index, FluteBlock_Chat) : 0);
+	ezjson_object_set_number(record, "voice", (g_blockType[index] & FluteBlock_Voice) ? FluteGetChannelExpired(index, FluteBlock_Voice) : 0);
+	ezjson_object_set_number(record, "created", g_blockCreated[index]);
+	ezjson_object_set_number(record, "length", g_blockLength[index]);
+	ezjson_object_set_number(record, "admin_id", g_blockAdminId[index]);
+	ezjson_object_set_number(record, "admin_level", g_blockAdminLevel[index]);
+	FluteSetString(record, "admin", g_blockAdminNick[index]);
+	FluteSetString(record, "reason", g_blockReason[index]);
+	ezjson_object_set_value(g_stComms, g_steam[index], record);
+	ezjson_free(record);
+	FluteStateDirty();
 }
 
-public FluteOnActiveBlock(EzHttpRequest:request_id)
+// On join: restore a stored block that has not expired yet.
+stock FluteCommsLoad(index)
 {
-	if (!FluteHttpOk(request_id, "comms active"))
+	if (!g_steam[index][0] || !ezjson_object_has_value(g_stComms, g_steam[index]))
 	{
-		return PLUGIN_HANDLED;
+		return;
+	}
+	new EzJSON:record = ezjson_object_get_value(g_stComms, g_steam[index]);
+	new now = get_systime();
+	new type = FluteNormalizeBlockType(ezjson_object_get_number(record, "type"));
+	new chat = ezjson_object_get_number(record, "chat");
+	new voice = ezjson_object_get_number(record, "voice");
+	if ((type & FluteBlock_Chat) && chat > 0 && chat <= now)
+	{
+		type &= ~FluteBlock_Chat;
+	}
+	if ((type & FluteBlock_Voice) && voice > 0 && voice <= now)
+	{
+		type &= ~FluteBlock_Voice;
+	}
+	if (!type)
+	{
+		ezjson_free(record);
+		ezjson_object_remove(g_stComms, g_steam[index]);
+		FluteStateDirty();
+		return;
 	}
 
-	new body[2048], authid[35], data[48], requestAuth[35], requestIndex;
-	ezhttp_get_user_data(request_id, data);
-	FluteParsePlayerUserData(data, requestIndex, requestAuth, charsmax(requestAuth));
-	ezhttp_get_data(request_id, body, charsmax(body));
-
-	new JSON:root = json_parse(body);
-	if (root == Invalid_JSON)
-	{
-		return PLUGIN_HANDLED;
-	}
-
-	json_object_get_string(root, "authid", authid, charsmax(authid));
-	if (!authid[0])
-	{
-		copy(authid, charsmax(authid), requestAuth);
-	}
-	new target = FluteFindPlayer(authid);
-	if (!target && requestIndex > 0 && FluteClientMatchesAuth(requestIndex, authid))
-	{
-		target = requestIndex;
-	}
-	if (!target)
-	{
-		json_free(root);
-		return PLUGIN_HANDLED;
-	}
-
-	if (!json_object_get_bool(root, "active"))
-	{
-		if (g_blockId[target] > 0)
-		{
-			FluteRemoveBlockEx(target, 0, false, FluteBlockAction_Removed);
-		}
-		json_free(root);
-		return PLUGIN_HANDLED;
-	}
-
-	new JSON:block = json_object_get_value(root, "block");
-	if (block != Invalid_JSON)
-	{
-		new blockType = FluteNormalizeBlockType(json_object_get_number(block, "type"));
-		if (!blockType)
-		{
-			json_free(block);
-			json_free(root);
-			return PLUGIN_HANDLED;
-		}
-
-		g_blockId[target] = json_object_get_number(block, "id");
-		g_blockType[target] = blockType;
-		g_blockCreated[target] = json_object_get_number(block, "created");
-		g_blockExpired[target] = json_object_get_number(block, "expired");
-		FluteClearChannelExpired(target, FluteBlock_Both);
-		FluteSetChannelExpired(target, blockType, g_blockExpired[target]);
-		g_blockLength[target] = json_object_get_number(block, "length");
-		g_blockAdminId[target] = json_object_get_number(block, "admin_id");
-		g_blockAdminLevel[target] = json_object_get_number(block, "admin_level");
-		json_object_get_string(block, "admin_nick", g_blockAdminNick[target], charsmax(g_blockAdminNick[]));
-		json_object_get_string(block, "reason", g_blockReason[target], charsmax(g_blockReason[]));
-		FluteSetVoiceState(target);
-		json_free(block);
-	}
-
-	json_free(root);
-	return PLUGIN_HANDLED;
+	g_blockType[index] = type;
+	FluteClearChannelExpired(index, FluteBlock_Both);
+	FluteSetChannelExpired(index, type & FluteBlock_Chat, chat);
+	FluteSetChannelExpired(index, type & FluteBlock_Voice, voice);
+	g_blockCreated[index] = ezjson_object_get_number(record, "created");
+	g_blockLength[index] = ezjson_object_get_number(record, "length");
+	g_blockAdminId[index] = ezjson_object_get_number(record, "admin_id");
+	g_blockAdminLevel[index] = ezjson_object_get_number(record, "admin_level");
+	ezjson_object_get_string(record, "admin", g_blockAdminNick[index], charsmax(g_blockAdminNick[]));
+	ezjson_object_get_string(record, "reason", g_blockReason[index], charsmax(g_blockReason[]));
+	ezjson_free(record);
+	FluteRefreshAggregateExpired(index);
+	FluteSetVoiceState(index);
 }
+
+// comms.gag / comms.mute from the site (admin = console). Offline players get the stored record.
+stock FluteCommsBlockSteam(const steam[], index, type, seconds, const reason[])
+{
+	if (index)
+	{
+		FluteApplyBlock(index, 0, seconds, type, reason, true);
+		return;
+	}
+
+	new now = get_systime(), until = seconds > 0 ? now + seconds : 0;
+	new EzJSON:record;
+	if (ezjson_object_has_value(g_stComms, steam))
+	{
+		record = ezjson_object_get_value(g_stComms, steam);
+	}
+	else
+	{
+		record = ezjson_init_object();
+	}
+	new oldType = ezjson_object_get_number(record, "type");
+	ezjson_object_set_number(record, "type", FluteNormalizeBlockType(oldType | type));
+	if (type & FluteBlock_Chat)
+	{
+		ezjson_object_set_number(record, "chat", until);
+	}
+	if (type & FluteBlock_Voice)
+	{
+		ezjson_object_set_number(record, "voice", until);
+	}
+	ezjson_object_set_number(record, "created", now);
+	ezjson_object_set_number(record, "length", seconds);
+	ezjson_object_set_number(record, "admin_level", get_pcvar_num(g_cvar[CVAR_DEFAULT_ADMIN_LEVEL]));
+	ezjson_object_set_string(record, "admin", "Flute");
+	FluteSetString(record, "reason", reason);
+	ezjson_object_set_value(g_stComms, steam, record);
+	ezjson_free(record);
+	FluteStateDirty();
+}
+
+stock FluteCommsUnblockSteam(const steam[], index, type)
+{
+	if (index)
+	{
+		if (FluteNormalizeBlockType(g_blockType[index] & ~type))
+		{
+			FluteRemoveBlockType(index, 0, type, true);
+		}
+		else
+		{
+			FluteRemoveBlock(index, 0, true);
+		}
+		return;
+	}
+	if (!ezjson_object_has_value(g_stComms, steam))
+	{
+		return;
+	}
+	new EzJSON:record = ezjson_object_get_value(g_stComms, steam);
+	new remaining = FluteNormalizeBlockType(ezjson_object_get_number(record, "type") & ~type);
+	ezjson_object_set_number(record, "type", remaining);
+	ezjson_free(record);
+	if (!remaining)
+	{
+		ezjson_object_remove(g_stComms, steam);
+	}
+	FluteStateDirty();
+}
+
 
 public CmdGag(id, level, cid)
 {
