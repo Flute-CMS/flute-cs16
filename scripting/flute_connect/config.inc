@@ -16,8 +16,7 @@ stock FluteRegisterCvars()
 	g_cvar[CVAR_HTTP_TIMEOUT] = create_cvar("flute_http_timeout_ms", "8000");
 	g_cvar[CVAR_CONNECT_TIMEOUT] = create_cvar("flute_connect_timeout_ms", "3000");
 	g_cvar[CVAR_ALLOW_RAW] = create_cvar("flute_allow_raw", "1", _, "1 = run raw console commands queued by the site (see flute_command_blacklist)");
-	g_cvar[CVAR_BLACKLIST] = create_cvar("flute_command_blacklist", "quit,exit,restart,_restart,killserver,exec,alias,rcon,sv_password,writeid,writeip,writecfg,meta,amxx,log,logaddress,sv_upload,flute_", _, "Comma-separated command prefixes the site may never run");
-	g_cvar[CVAR_OFFLINE_RETRY] = create_cvar("flute_offline_retry", "600", _, "retry_in (seconds) sent with 'deferred / player_offline'", true, 10.0);
+	g_cvar[CVAR_BLACKLIST] = create_cvar("flute_command_blacklist", "rcon_password,rcon,sv_password,quit,exit,restart,_restart,killserver,exec,alias,sv_cheats,writeid,writeip,writecfg,meta,amxx,log,logaddress,sv_upload,flute_", _, "Comma-separated command prefixes the site may never run");
 	g_cvar[CVAR_EVENTS] = create_cvar("flute_events", "player.join,player.quit,player.death,round.end,map.start", _, "Game events sent to the site");
 	g_cvar[CVAR_ACCESS_ENABLED] = create_cvar("flute_access_enabled", "1", _, "1 = load site roles on join and map them to flags (flute_groups.ini)");
 	g_cvar[CVAR_ACCESS_CACHE] = create_cvar("flute_access_cache_seconds", "300");
@@ -225,8 +224,8 @@ public CmdStatus(id, level, cid)
 	console_print(id, "  connected: %s  server id: %d  last sync: %s%d s ago  next in %d s",
 		g_ready ? "yes" : "no", g_serverId, g_lastSyncAt ? "" : "never / ", g_lastSyncAt ? now - g_lastSyncAt : 0, max(0, g_nextSyncAt - now));
 	console_print(id, "  last error: %s  failures in a row: %d", g_lastError[0] ? g_lastError : "-", g_failures);
-	console_print(id, "  unsent acks: %d  delayed commands: %d  kept for offline players: %d  buffered events: %d",
-		ezjson_array_get_count(g_stAcks), ezjson_array_get_count(g_stPending), ezjson_array_get_count(g_stDeferred), ezjson_array_get_count(g_events));
+	console_print(id, "  unsent acks: %d  delayed commands: %d  buffered events: %d",
+		ezjson_array_get_count(g_stAcks), ezjson_array_get_count(g_stPending), ezjson_array_get_count(g_events));
 	console_print(id, "  group mappings: %d  voice backend: %s", g_groupCount, backend);
 	return PLUGIN_HANDLED;
 }

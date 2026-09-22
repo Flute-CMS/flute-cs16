@@ -67,8 +67,7 @@ Protocol: `app/Core/Api/GameLink/PROTOCOL.md` in the Flute CMS repository.
 | `flute_sync_min` / `flute_sync_max` | `3` / `120` | clamp for the site's `next_sync` and for the error back-off, seconds |
 | `flute_http_timeout_ms` / `flute_connect_timeout_ms` | `8000` / `3000` | HTTP timeouts |
 | `flute_allow_raw` | `1` | run console commands from the site |
-| `flute_command_blacklist` | `quit,exit,…,flute_` | forbidden prefixes of the command's first word (comma-separated); `;` and line breaks are always refused |
-| `flute_offline_retry` | `600` | seconds after which the site re-offers a command for an offline player |
+| `flute_command_blacklist` | `rcon_password,rcon,sv_password,quit,exit,restart,_restart,killserver,exec,alias,sv_cheats,writeid,writeip,writecfg,meta,amxx,log,logaddress,sv_upload,flute_` (`changelevel` allowed) | forbidden prefixes of the command's first word (comma-separated); `;` and line breaks are always refused |
 | `flute_events` | `player.join,player.quit,player.death,round.end,map.start` | events sent to the site |
 | `flute_access_enabled` | `1` | load site roles on join and grant flags from `flute_groups.ini` |
 | `flute_access_cache_seconds` | `300` | how long a player's roles are cached |
@@ -92,6 +91,13 @@ Protocol: `app/Core/Api/GameLink/PROTOCOL.md` in the Flute CMS repository.
 | `flute_sorry_cooldown` | `60` | delay between `/sorry` requests |
 | `flute_prefix` | `[Flute]` | chat prefix |
 | `flute_debug` | `0` | verbose log (the token is never logged) |
+
+Offline players: a command whose player is away is acked `deferred` and **not** kept locally — the site stays the
+source of truth. A join triggers a sync ~1 s later and the site re-delivers `require_online` commands (their
+deferral carries no `retry_in`; other player-bound deferrals send `retry_in: 60`), so a command cancelled or expired
+on the site meanwhile never runs. Changed in this version: the `flute_offline_retry` cvar and the `deferred` list in
+`flute_connect_state.json` (local copies, up to 7 days) are gone — remove `flute_offline_retry` from your
+`flute_connect.cfg`; old copies are dropped on load. The default blacklist adds `rcon_password` and `sv_cheats`.
 
 **Command templates.** A single quote `'` becomes `"` when the command runs (HL config files cannot hold a nested
 `"`). Placeholders: `{userid}`, `{steam2}` (`STEAM_0:Y:Z`), `{name}`, `{reason}`, `{seconds}`, `{minutes}`

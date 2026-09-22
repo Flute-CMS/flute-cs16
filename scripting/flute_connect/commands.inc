@@ -4,10 +4,10 @@
 #define _flute_commands_included
 
 // Command delivery (PROTOCOL §4): dedupe ids for 24 h, echo claim_token, honour delay / expires_at /
-// require_online. Offline players (same design as FluteSourceConnect): ack `deferred` with
-// retry_in = flute_offline_retry AND keep a local copy keyed by SteamID; when the player joins the copy
-// runs and the id is marked executed, so the site's re-delivery is answered `done` without re-running.
-// Local copies are dropped at expires_at or after 7 days.
+// require_online. Offline players: ack `deferred` and keep NO local copy — the site stays the source of
+// truth and re-delivers the command at the early sync that follows the join, so a command cancelled or
+// expired on the site meanwhile never runs. require_online deferrals carry no retry_in (the site gates them
+// by the player list); other player-bound deferrals send retry_in FLUTE_DEFER_RETRY.
 
 // From the sync response. cmd is a child of the response tree (copied when stored).
 stock FluteReceiveCommand(EzJSON:cmd)
@@ -37,23 +37,6 @@ stock FluteReceiveCommand(EzJSON:cmd)
 		return;
 	}
 
-	new local = FluteArrayFindNumber(g_stDeferred, "cmd.id", id);
-	if (local >= 0)
-	{
-		new EzJSON:item = ezjson_array_get_value(g_stDeferred, local);
-		new steam[FLUTE_MAX_STEAM];
-		ezjson_object_get_string(item, "steam", steam, charsmax(steam));
-		ezjson_free(item);
-		if (!FluteFindBySteam(steam))
-		{
-			FluteStateAddAck(id, claim, "deferred", "player_offline", get_pcvar_num(g_cvar[CVAR_OFFLINE_RETRY]));
-			return;
-		}
-		// The player is here now: run the fresh delivery, forget the local copy.
-		ezjson_array_remove(g_stDeferred, local);
-		FluteStateDirty();
-	}
-
 	new expiresText[40];
 	ezjson_object_get_string(cmd, "expires_at", expiresText, charsmax(expiresText));
 	new expires = FluteParseIso8601(expiresText);
@@ -81,10 +64,10 @@ stock FluteReceiveCommand(EzJSON:cmd)
 		return;
 	}
 
-	FluteRunCommand(cmd, false);
+	FluteRunCommand(cmd);
 }
 
-// Every second: delayed commands whose time has come, expired local copies.
+// Every second: delayed commands whose time has come.
 public FluteDueTick()
 {
 	new now = get_systime();
@@ -115,21 +98,9 @@ public FluteDueTick()
 		}
 		else
 		{
-			FluteRunCommand(clone, false);
+			FluteRunCommand(clone);
 		}
 		ezjson_free(clone);
-	}
-
-	for (new i = ezjson_array_get_count(g_stDeferred) - 1; i >= 0; i--)
-	{
-		new EzJSON:item = ezjson_array_get_value(g_stDeferred, i);
-		new until = ezjson_object_get_number(item, "until");
-		ezjson_free(item);
-		if (until > 0 && until <= now)
-		{
-			ezjson_array_remove(g_stDeferred, i);
-			FluteStateDirty();
-		}
 	}
 
 	static ticks;
@@ -140,8 +111,8 @@ public FluteDueTick()
 	}
 }
 
-// Runs one command now. fromLocal = a local copy replayed on join.
-stock FluteRunCommand(EzJSON:cmd, bool:fromLocal)
+// Runs one command now.
+stock FluteRunCommand(EzJSON:cmd)
 {
 	new id = ezjson_object_get_number(cmd, "id");
 	new claim[128], kind[16], steam[FLUTE_MAX_STEAM], identityValue[64], identityType[24];
@@ -156,7 +127,8 @@ stock FluteRunCommand(EzJSON:cmd, bool:fromLocal)
 	new index = FluteFindBySteam(steam);
 
 	new reason[64], outcome;
-	if (ezjson_object_get_bool(cmd, "require_online") && !index)
+	new bool:requireOnline = ezjson_object_get_bool(cmd, "require_online");
+	if (requireOnline && !index)
 	{
 		outcome = steam[0] ? FluteOut_Offline : FluteOut_Failed;
 		copy(reason, charsmax(reason), "invalid_args");
@@ -188,77 +160,11 @@ stock FluteRunCommand(EzJSON:cmd, bool:fromLocal)
 
 	if (outcome == FluteOut_Offline)
 	{
-		if (fromLocal)
-		{
-			return; // still not deliverable; the copy is gone, the site re-offers the command.
-		}
-		FluteDeferForOffline(cmd, steam);
+		FluteStateAddAck(id, claim, "deferred", "player_offline", requireOnline ? 0 : FLUTE_DEFER_RETRY);
+		FluteDebug("command #%d deferred: %s is offline", id, steam);
 		return;
 	}
 	FluteCompleteCommand(id, claim, outcome, reason);
-}
-
-stock FluteDeferForOffline(EzJSON:cmd, const steam[])
-{
-	new id = ezjson_object_get_number(cmd, "id");
-	new claim[128];
-	ezjson_object_get_string(cmd, "claim_token", claim, charsmax(claim));
-
-	new now = get_systime(), expiresText[40];
-	ezjson_object_get_string(cmd, "expires_at", expiresText, charsmax(expiresText));
-	new until = now + FLUTE_DEFERRED_MAX_AGE;
-	new expires = FluteParseIso8601(expiresText);
-	if (expires > 0 && expires < until)
-	{
-		until = expires;
-	}
-
-	if (FluteArrayFindNumber(g_stDeferred, "cmd.id", id) < 0 && ezjson_array_get_count(g_stDeferred) < FLUTE_MAX_DEFERRED)
-	{
-		new EzJSON:item = ezjson_init_object();
-		ezjson_object_set_string(item, "steam", steam);
-		ezjson_object_set_value(item, "cmd", cmd);
-		ezjson_object_set_number(item, "until", until);
-		ezjson_array_append_value(g_stDeferred, item);
-		ezjson_free(item);
-	}
-	FluteStateAddAck(id, claim, "deferred", "player_offline", get_pcvar_num(g_cvar[CVAR_OFFLINE_RETRY]));
-	FluteDebug("command #%d deferred until %s joins", id, steam);
-}
-
-// Player joined: run the local copies kept for them.
-stock FluteRunDeferredFor(index)
-{
-	if (!g_steam[index][0])
-	{
-		return;
-	}
-	for (new i = 0; i < ezjson_array_get_count(g_stDeferred); )
-	{
-		new EzJSON:item = ezjson_array_get_value(g_stDeferred, i);
-		new steam[FLUTE_MAX_STEAM];
-		ezjson_object_get_string(item, "steam", steam, charsmax(steam));
-		if (!equal(steam, g_steam[index]))
-		{
-			ezjson_free(item);
-			i++;
-			continue;
-		}
-		new EzJSON:cmd = ezjson_object_get_value(item, "cmd");
-		new EzJSON:clone = ezjson_deep_copy(cmd);
-		ezjson_free(cmd);
-		ezjson_free(item);
-		ezjson_array_remove(g_stDeferred, i);
-		FluteStateDirty();
-
-		new id = ezjson_object_get_number(clone, "id");
-		if (!FluteStateIsDone(id))
-		{
-			FluteDebug("running command #%d kept for %s", id, steam);
-			FluteRunCommand(clone, true);
-		}
-		ezjson_free(clone);
-	}
 }
 
 stock FluteCompleteCommand(id, const claim[], outcome, const reason[])

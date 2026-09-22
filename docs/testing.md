@@ -7,7 +7,7 @@
 | compile | `bash tools/build.sh` (CI) | every variant (engine, revoice, vtc), clans, selftest on AMXX 1.9; `AMXXPC_DIR=…` for 1.10 |
 | selftest | `flute_cs16_selftest.amxx` on a server, runs on load and on `flute_selftest` | SHA-256 (vectors + cross-check with `hash_string` for lengths 0..130), HMAC-SHA256 (RFC 4231), the PROTOCOL §1.2 signature vector, ms timestamp, JSON round-trip through easy_http, UTF-8 sanitize/truncate, ISO-8601, durations, Steam id conversions (incl. account ids above 2^31), state file write/rename/read, raw-command guard, command templates |
 | HLDS boot | `python3 tools/validate_cs16_server.py` | real HLDS + AMXX 1.9 in Docker loads both plugins, selftest must print `ALL PASSED` |
-| end to end | `python3 tools/validate_integration.py` | HLDS against `tools/mock_flute_api.py` with **required signatures**: sync shape, capabilities, every scripted command's ack (dedupe, delay, expiry, offline deferral + local copy, unknown action, raw guard, local gag, offline ban), console side effects, state file |
+| end to end | `python3 tools/validate_integration.py` | HLDS against `tools/mock_flute_api.py` with **required signatures**: sync shape, capabilities, every scripted command's ack (dedupe, delay, expiry, offline deferral without a local copy, unknown action, raw guard, local gag, offline ban), console side effects, state file |
 
 The Docker checks need an x86-64 Linux host. On Apple Silicon HLDS (32-bit) runs under qemu-i386 and segfaults in a
 Steam thread right after the map loads — with or without these plugins — so only the selftest (which runs in
@@ -32,8 +32,9 @@ Prepare: a Steam client, the site's admin, `flute_debug 1`, and `flute_status` o
    - re-deliver the same id (wait for the 10-minute claim timeout with the server stopped) → answered `done`,
      not run again;
    - `delay: 10` → runs after 10 s; `expires_at` in the past → failed `expired`;
-   - `message.player` / `notify.player` for an offline player → `deferred` (retry_in 600); join → the message is
-     shown within ~2 s; the site's later re-delivery is answered `done`;
+   - a `require_online` `message.player` for an offline player → `deferred` without `retry_in`, nothing kept in
+     the state file; join → a sync within ~1 s, the site re-delivers it, the message shows, acked `done`;
+     cancel it on the site before joining → it never runs;
    - `comms.gag` 60 s online → chat blocked, `/sorry` works; reconnect → still blocked; after 60 s → free;
      `comms.mute` offline → on join voice is muted; `comms.unblock type=all` → both lifted;
    - `ban.apply` online (duration 60) → kicked and banned; offline → `amx_addban` entry; `ban.lift` → unbanned;
@@ -48,7 +49,7 @@ Prepare: a Steam client, the site's admin, `flute_debug 1`, and `flute_status` o
    `player.join/quit`; `flute_events ""` stops them.
 9. **Outage** — stop the site: `flute_status` shows `network` and growing retry; run commands meanwhile (none
    arrive); start the site → sync recovers, acks queued during the outage are delivered.
-10. **Map change / restart** — with a delayed command pending and a deferred copy stored, change map → both survive
+10. **Map change / restart** — with a delayed command pending, change map → it survives
     (`flute_status` counts; `addons/amxmodx/data/flute_connect_state.json`).
 11. **Voice builds** — repeat a gag/mute with `_revoice` (ReAPI) and `_vtc` (VoiceTranscoder) builds.
 12. **Clans** — `flutecms_cs16_clans.amxx` still works with its own `flute_clans_api_base`/`flute_clans_server_token`.

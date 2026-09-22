@@ -69,8 +69,7 @@
 | `flute_sync_min` / `flute_sync_max` | `3` / `120` | границы для `next_sync` сайта и для паузы после ошибок, секунды |
 | `flute_http_timeout_ms` / `flute_connect_timeout_ms` | `8000` / `3000` | таймауты HTTP |
 | `flute_allow_raw` | `1` | выполнять консольные команды с сайта |
-| `flute_command_blacklist` | `quit,exit,…,flute_` | запрещённые префиксы первой команды (через запятую); `;` и переносы строк запрещены всегда |
-| `flute_offline_retry` | `600` | через сколько секунд сайту повторить команду для игрока офлайн |
+| `flute_command_blacklist` | `rcon_password,rcon,sv_password,quit,exit,restart,_restart,killserver,exec,alias,sv_cheats,writeid,writeip,writecfg,meta,amxx,log,logaddress,sv_upload,flute_` (`changelevel` разрешён) | запрещённые префиксы первой команды (через запятую); `;` и переносы строк запрещены всегда |
 | `flute_events` | `player.join,player.quit,player.death,round.end,map.start` | какие события отправлять на сайт |
 | `flute_access_enabled` | `1` | загружать роли сайта при входе и выдавать флаги по `flute_groups.ini` |
 | `flute_access_cache_seconds` | `300` | как долго не перезапрашивать роли игрока |
@@ -94,6 +93,14 @@
 | `flute_sorry_cooldown` | `60` | пауза между `/sorry` |
 | `flute_prefix` | `[Flute]` | префикс сообщений в чате |
 | `flute_debug` | `0` | подробный лог (токен не пишется никогда) |
+
+Игрок офлайн: команда подтверждается `deferred` и локально **не** хранится — источник истины сайт. Вход игрока
+запускает синхронизацию примерно через секунду, сайт присылает `require_online`-команды заново (для них `retry_in`
+не отправляется; прочие отложенные из-за игрока идут с `retry_in: 60`), поэтому команда, отменённая или истёкшая на
+сайте за это время, не выполнится. Изменено в этой версии: квар `flute_offline_retry` и список `deferred` в
+`flute_connect_state.json` (локальные копии до 7 дней) удалены — уберите `flute_offline_retry` из
+`flute_connect.cfg`; старые копии удаляются при загрузке. В чёрный список по умолчанию добавлены `rcon_password` и
+`sv_cheats`.
 
 **Шаблоны команд.** Одинарная кавычка `'` превращается в `"` при выполнении (в cfg HL нельзя вложить `"`).
 Подстановки: `{userid}`, `{steam2}` (`STEAM_0:Y:Z`), `{name}`, `{reason}`, `{seconds}`, `{minutes}`

@@ -153,6 +153,7 @@ stock FluteOnIdentified(id)
 	FluteReapplyFlags(id);
 	FluteCommsLoad(id);
 	FluteEventPlayer(id, "player.join");
+	FluteRequestEarlySync(); // the site sees the player and re-delivers their require_online commands
 	remove_task(FLUTE_TASK_LOAD + id);
 	set_task(2.0, "FluteLoadPlayer", FLUTE_TASK_LOAD + id);
 }
@@ -164,7 +165,6 @@ public FluteLoadPlayer(taskId)
 	{
 		return;
 	}
-	FluteRunDeferredFor(id);
 	FluteRequestAccess(id);
 }
 

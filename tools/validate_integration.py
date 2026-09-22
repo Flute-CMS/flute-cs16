@@ -90,11 +90,12 @@ def main() -> None:
     if not dedupe or dedupe[0]["status"] != "done":
         raise SystemExit(f"re-delivered command 101 not answered done: {acks[101]}")
     deferred = acks[107][0]
-    assert deferred.get("retry_in") == 600, deferred
+    assert "retry_in" not in deferred, deferred  # require_online: the site re-delivers after the join
 
     state = json.loads((ROOT / ".validation/state.json").read_text(encoding="utf-8") or "{}")
     assert "STEAM_0:0:11101" in state.get("comms", {}), "offline gag not stored locally"
-    assert any(d["cmd"]["id"] == 107 for d in state.get("deferred", [])), "offline command copy not kept"
+    assert "deferred" not in state, "offline command must not be kept locally"
+    assert "107" not in state.get("done", {}), "deferred command must not count as executed"
     assert "101" in state.get("done", {}), "executed id not remembered"
 
     print(f"Integration OK: {len(syncs)} signed syncs, {len(EXPECTED_ACKS)} scripted commands acked as expected.")

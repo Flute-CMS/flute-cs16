@@ -8,7 +8,6 @@
 //   done     {"<command id>": finished_at}      ids executed in the last 24 h (PROTOCOL §4.1 dedupe)
 //   pending  [{"cmd": {...}, "due": ts}]         received commands waiting for their `delay`
 //   acks     [{"id","claim_token","status",...}] acks not yet delivered to the site
-//   deferred [{"steam","cmd","until"}]           local copies of commands for offline players
 //   comms    {"STEAM_0:Y:Z": {...}}              local gags/mutes (applied on join)
 //   grants   [{"steam","group","until"}]         native group grants (flags re-applied on join)
 // ponytail: whole-file rewrite (coalesced to once per frame) — fine for thousands of entries.
@@ -16,13 +15,11 @@
 #define FLUTE_MAX_ACKS		1000
 #define FLUTE_MAX_DONE		5000
 #define FLUTE_MAX_PENDING	300
-#define FLUTE_MAX_DEFERRED	500
 
 new EzJSON:g_state = EzInvalid_JSON;
 new EzJSON:g_stDone = EzInvalid_JSON;
 new EzJSON:g_stPending = EzInvalid_JSON;
 new EzJSON:g_stAcks = EzInvalid_JSON;
-new EzJSON:g_stDeferred = EzInvalid_JSON;
 new EzJSON:g_stComms = EzInvalid_JSON;
 new EzJSON:g_stGrants = EzInvalid_JSON;
 new g_statePath[128];
@@ -58,7 +55,8 @@ stock FluteStateLoad()
 	g_stDone = FluteStateChild("done", false);
 	g_stPending = FluteStateChild("pending", true);
 	g_stAcks = FluteStateChild("acks", true);
-	g_stDeferred = FluteStateChild("deferred", true);
+	// Old versions parked local copies of deferred commands here; the site re-delivers them if still wanted.
+	ezjson_object_remove(g_state, "deferred");
 	g_stComms = FluteStateChild("comms", false);
 	g_stGrants = FluteStateChild("grants", true);
 }
@@ -123,7 +121,6 @@ stock FluteStateClose()
 	ezjson_free(g_stDone);
 	ezjson_free(g_stPending);
 	ezjson_free(g_stAcks);
-	ezjson_free(g_stDeferred);
 	ezjson_free(g_stComms);
 	ezjson_free(g_stGrants);
 	ezjson_free(g_state);

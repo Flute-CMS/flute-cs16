@@ -35,7 +35,7 @@
 #define FLUTE_DEFAULT_REASON	"No reason"
 
 #define FLUTE_DEDUPE_SECONDS	86400
-#define FLUTE_DEFERRED_MAX_AGE	604800
+#define FLUTE_DEFER_RETRY	60	// retry_in of a deferral the site cannot foresee (no require_online)
 
 enum
 {
@@ -97,7 +97,6 @@ enum FluteCvar
 	CVAR_CONNECT_TIMEOUT,
 	CVAR_ALLOW_RAW,
 	CVAR_BLACKLIST,
-	CVAR_OFFLINE_RETRY,
 	CVAR_EVENTS,
 	CVAR_ACCESS_ENABLED,
 	CVAR_ACCESS_CACHE,
