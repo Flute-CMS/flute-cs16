@@ -4,7 +4,7 @@
 
 | check | command | covers |
 |---|---|---|
-| compile | `bash tools/build.sh` (CI) | every variant (engine, revoice, vtc), clans, selftest on AMXX 1.9; `AMXXPC_DIR=…` for 1.10 |
+| compile | `bash tools/build.sh` (CI) | every variant (engine, revoice, vtc), selftest on AMXX 1.9; `AMXXPC_DIR=…` for 1.10 |
 | selftest | `flute_cs16_selftest.amxx` on a server, runs on load and on `flute_selftest` | SHA-256 (vectors + cross-check with `hash_string` for lengths 0..130), HMAC-SHA256 (RFC 4231), the PROTOCOL §1.2 signature vector, ms timestamp, JSON round-trip through easy_http, UTF-8 sanitize/truncate, ISO-8601, durations, Steam id conversions (incl. account ids above 2^31), state file write/rename/read, raw-command guard, command templates |
 | HLDS boot | `python3 tools/validate_cs16_server.py` | real HLDS + AMXX 1.9 in Docker loads both plugins, selftest must print `ALL PASSED` |
 | end to end | `python3 tools/validate_integration.py` | HLDS against `tools/mock_flute_api.py` with **required signatures**: sync shape, capabilities, every scripted command's ack (dedupe, delay, expiry, offline deferral without a local copy, unknown action, raw guard, local gag, offline ban), console side effects, state file |
@@ -52,4 +52,3 @@ Prepare: a Steam client, the site's admin, `flute_debug 1`, and `flute_status` o
 10. **Map change / restart** — with a delayed command pending, change map → it survives
     (`flute_status` counts; `addons/amxmodx/data/flute_connect_state.json`).
 11. **Voice builds** — repeat a gag/mute with `_revoice` (ReAPI) and `_vtc` (VoiceTranscoder) builds.
-12. **Clans** — `flutecms_cs16_clans.amxx` still works with its own `flute_clans_api_base`/`flute_clans_server_token`.

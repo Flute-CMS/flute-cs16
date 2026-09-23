@@ -138,8 +138,6 @@ Chat links are not clickable in CS 1.6: `/login` and menu links are also printed
 - **Other plugins** — `flutecms_cs16_bridge.inc` (natives/forwards) and `flutecms_cs16_compat.inc`; the
   `flutecms_cs16_bridge` library is still registered. See [docs/plugin-compatibility.md](docs/plugin-compatibility.md)
   and [docs/communication-routing.md](docs/communication-routing.md).
-- **Clans** (`flutecms_cs16_clans.amxx`) — a separate plugin on its own legacy clans API (`flute_clans_api_base` and
-  `flute_clans_server_token` are required): [docs/clans-integration-en.md](docs/clans-integration-en.md).
 
 ## Migrating from FluteCMS CS16 Bridge
 
@@ -186,7 +184,7 @@ Blocks stored through the old API (`/comms`) are not migrated automatically. New
 ## Build and test
 
 ```bash
-bash tools/build.sh                       # AMXX 1.9: every variant + clans + selftest into dist/
+bash tools/build.sh                       # AMXX 1.9: every variant + selftest into dist/
 AMXXPC_DIR=/path/to/amxx-1.10/addons/amxmodx/scripting bash tools/build.sh   # 1.10 compiler
 python3 tools/package_release.py          # dist/FluteCS16Connect.zip
 ```

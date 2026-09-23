@@ -140,8 +140,6 @@
 - **Другие плагины** — include `flutecms_cs16_bridge.inc` (natives/forwards) и `flutecms_cs16_compat.inc`;
   библиотека `flutecms_cs16_bridge` зарегистрирована как раньше. Подробно: [docs/plugin-compatibility.md](docs/plugin-compatibility.md),
   маршрутизация чата/голоса: [docs/communication-routing.md](docs/communication-routing.md).
-- **Кланы** (`flutecms_cs16_clans.amxx`) — отдельный плагин со своим старым API кланов
-  (`flute_clans_api_base`, `flute_clans_server_token` обязательны): [docs/clans-integration-ru.md](docs/clans-integration-ru.md).
 
 ## Переход с FluteCMS CS16 Bridge
 
@@ -188,7 +186,7 @@
 ## Сборка и проверка
 
 ```bash
-bash tools/build.sh                       # AMXX 1.9: все варианты + кланы + selftest в dist/
+bash tools/build.sh                       # AMXX 1.9: все варианты + selftest в dist/
 AMXXPC_DIR=/path/to/amxx-1.10/addons/amxmodx/scripting bash tools/build.sh   # компилятор 1.10
 python3 tools/package_release.py          # dist/FluteCS16Connect.zip
 ```

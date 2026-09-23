@@ -34,13 +34,12 @@ def main() -> None:
 
     # Only one of the three flute_cs16_connect*.amxx may be enabled in plugins.ini (see README).
     for name in ("flute_cs16_connect.amxx", "flute_cs16_connect_revoice.amxx", "flute_cs16_connect_vtc.amxx",
-                 "flutecms_cs16_clans.amxx", "flute_cs16_selftest.amxx"):
+                 "flute_cs16_selftest.amxx"):
         if (dist / name).exists():
             copy_file(dist / name, amxx / "plugins" / name)
 
     for cfg in (root / "configs/plugins/FluteConnect").iterdir():
         copy_file(cfg, amxx / "configs/plugins/FluteConnect" / cfg.name)
-    copy_file(root / "configs/plugins/FluteCMS/flutecms_cs16_clans.cfg", amxx / "configs/plugins/FluteCMS/flutecms_cs16_clans.cfg")
     for lang in (root / "data/lang").glob("*.txt"):
         copy_file(lang, amxx / "data/lang" / lang.name)
     for inc in (root / "scripting/include").glob("*.inc"):

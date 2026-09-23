@@ -69,7 +69,6 @@ compile() {
 }
 
 compile scripting/flute_cs16_connect.sma flute_cs16_connect.amxx
-compile scripting/flutecms_cs16_clans.sma flutecms_cs16_clans.amxx
 compile scripting/tests/flute_cs16_selftest.sma flute_cs16_selftest.amxx
 if [[ "$SKIP_REVOICE" != "1" ]]; then
   compile scripting/flute_cs16_connect.sma flute_cs16_connect_revoice.amxx FLUTE_USE_REAPI_VTC=1 "-i$REAPI_DIR/addons/amxmodx/scripting/include"

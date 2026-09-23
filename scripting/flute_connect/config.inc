@@ -50,8 +50,8 @@ stock FluteRegisterCvars()
 	g_cvar[CVAR_PREFIX] = create_cvar("flute_prefix", "[Flute]");
 	g_cvar[CVAR_DEBUG] = create_cvar("flute_debug", "0");
 
-	// Legacy FluteCMS CS16 Bridge cvars: only read for the migration warning (and by the clans plugin's
-	// fallback). The old API and its token do not work with Flute Link.
+	// Legacy FluteCMS CS16 Bridge cvars: only read for the migration warning.
+	// The old API and its token do not work with Flute Link.
 	g_cvar[CVAR_LEGACY_API_BASE] = create_cvar("flute_api_base", "", FCVAR_PROTECTED, "DEPRECATED (bridge 0.x). Use flute_url.");
 	g_cvar[CVAR_LEGACY_TOKEN] = create_cvar("flute_server_token", "", FCVAR_PROTECTED, "DEPRECATED (bridge 0.x). Use flute_token.");
 

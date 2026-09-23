@@ -40,4 +40,3 @@ jobs:
             dist/flute_cs16_connect.amxx
             dist/flute_cs16_connect_revoice.amxx
             dist/flute_cs16_connect_vtc.amxx
-            dist/flutecms_cs16_clans.amxx
