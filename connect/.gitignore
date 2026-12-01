@@ -1,0 +1,7 @@
+.tools/
+.validation/
+dist/
+*.amxx
+*.amx
+.DS_Store
+__pycache__/

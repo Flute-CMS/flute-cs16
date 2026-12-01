@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  connect:
+    name: Connect build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: connect
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: AMXX compiler runtime (32-bit)
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libc6:i386 libstdc++6:i386 unzip
+      - name: Build AMXX plugins (connect, revoice, vtc, selftest)
+        run: bash tools/build.sh
+      - run: python3 -m py_compile tools/*.py
+      - run: python3 tools/package_release.py
+      - run: python3 tools/validate_cs16_server.py
+
+  demos:
+    name: Demos build (AMXX ${{ matrix.amxx }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        amxx: ["1.9", "1.10"]
+    defaults:
+      run:
+        working-directory: demos
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: AMXX compiler runtime (32-bit)
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libc6:i386 libstdc++6:i386 unzip
+      - run: AMXX_BRANCH=${{ matrix.amxx }} bash tools/build.sh
+      - run: python3 -m py_compile tools/*.py
+      - name: Mock receiver smoke test
+        run: bash tools/mock-smoke.sh
+      - run: python3 tools/package_release.py
+
+  demos-hlds:
+    # Real HLDS + AMXX 1.9 + HLTV in Docker: the plugin loads with all natives resolved, the selftest passes and
+    # drives the HLTV proxy over rcon
+    name: Demos on a real HLDS
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: demos
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: AMXX compiler runtime (32-bit)
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libc6:i386 libstdc++6:i386 unzip
+      - run: bash tools/build.sh
+      - run: python3 tools/validate_cs16_server.py --with-hltv
+
+  demos-e2e:
+    # HLDS + AMXX 1.9 + easy_http 1.5.0 + HLTV + tools/mock_demos.py: crash-recovery scan, real uploads
+    # (bytes compared), stray/empty cleanup, HLTV record + discard driven over the server's rcon
+    name: Demos end to end
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: demos
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: AMXX compiler runtime (32-bit)
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libc6:i386 libstdc++6:i386 unzip
+      - run: bash tools/build.sh
+      - run: python3 tools/e2e_cs16.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: e2e-logs
+          path: demos/.validation/e2e.log
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [connect, demos, demos-hlds, demos-e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: AMXX compiler runtime (32-bit)
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libc6:i386 libstdc++6:i386 unzip
+      - name: Build and package
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          (cd connect && bash tools/build.sh && python3 tools/package_release.py)
+          (cd demos && bash tools/build.sh && python3 tools/package_release.py)
+          mkdir -p dist
+          cp connect/dist/FluteCS16Connect.zip "dist/flute-cs16-amxx-$v.zip"
+          cp demos/dist/FluteCS16Demos.zip "dist/flute-cs16-demos-amxx-$v.zip"
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

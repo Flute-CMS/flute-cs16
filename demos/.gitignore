@@ -1,0 +1,6 @@
+.tools/
+.validation/
+dist/
+*.amxx
+*.amx
+.DS_Store
